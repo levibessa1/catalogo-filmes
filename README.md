@@ -1,6 +1,6 @@
 # 🍿 Catálogo de Filmes
 
-App da casa para achar rápido um filme bom para ver em família ou em casal. Ele mostra o que está disponível no Brasil para assinatura, aluguel ou compra (inclusive no YouTube), com o filtro "Só os nossos" para Netflix e Prime Video.
+App da casa para achar rápido um filme bom para ver em família ou em casal. Ele mostra o que está disponível no Brasil para assinatura, aluguel ou compra (o YouTube só aparece quando a JustWatch o registra no Brasil; hoje não registra), com o filtro "Só os nossos" para Netflix e Prime Video.
 
 Dados: [TMDB](https://www.themoviedb.org) · Disponibilidade: [JustWatch](https://www.justwatch.com/br).
 
@@ -37,7 +37,7 @@ No celular, abra a URL publicada e use **Compartilhar → Adicionar à Tela de I
 
 ## Serviços da casa
 
-O padrão fica em [`shared/config.ts`](shared/config.ts) (`HOUSE_PROVIDER_IDS`): Netflix `8`, Netflix Standard with Ads `1796` e Amazon Prime Video `119`. No app, dá para trocar em ⚙️ → Configurações. Para conferir os IDs:
+O padrão fica em [`shared/config.ts`](shared/config.ts) (`HOUSE_PROVIDER_IDS`): Netflix `8`, Netflix Standard with Ads `1796`, Amazon Prime Video `119` e Amazon Prime Video with Ads `2100`. No app, dá para trocar em ⚙️ → Configurações. Para conferir os IDs:
 
 ```bash
 curl -s -H "Authorization: Bearer $TMDB_TOKEN" \
