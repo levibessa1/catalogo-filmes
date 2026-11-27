@@ -31,5 +31,5 @@ export function fetchMeta(): Promise<Meta> {
   return get('/api/meta');
 }
 
-export const img = (path: string | null, size: 'w92' | 'w342' | 'w500') =>
+export const img = (path: string | null, size: 'w92' | 'w342' | 'w500' | 'w780' | 'w1280') =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : null;

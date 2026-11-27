@@ -1,122 +1,108 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Filters, Meta, MovieCard } from '../shared/types';
-import { fetchDiscover, fetchMeta } from './api';
-import { FilterBar } from './components/FilterBar';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { filtersToQuery } from '../shared/filters';
+import { rowsFor } from '../shared/rows';
+import type { Filters, Meta, Mode, MovieCard, MovieDetail } from '../shared/types';
+import { fetchMeta, fetchMovie } from './api';
+import { FiltersPanel } from './components/FiltersPanel';
 import { Footer } from './components/Footer';
+import { Header } from './components/Header';
+import { Hero } from './components/Hero';
 import { MovieDetailSheet } from './components/MovieDetailSheet';
-import { MovieList } from './components/MovieList';
-import { RandomPick } from './components/RandomPick';
+import { ProfileGate } from './components/ProfileGate';
+import { Row } from './components/Row';
 import { SettingsPanel } from './components/SettingsPanel';
 import { pickRandom } from './random';
 import { loadSettings, saveSettings } from './settings';
 import './styles.css';
 
-type Status = 'loading' | 'ready' | 'error';
+const EAGER_ROWS = 3;
 
 export default function App() {
   const [filters, setFilters] = useState<Filters>(loadSettings);
+  const [profileChosen, setProfileChosen] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [movies, setMovies] = useState<MovieCard[]>([]);
-  const [nextPage, setNextPage] = useState<number | null>(null);
-  const [status, setStatus] = useState<Status>('loading');
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [loaded, setLoaded] = useState<Record<string, MovieCard[]>>({});
+  const [hero, setHero] = useState<MovieCard | null>(null);
+  const [heroDetail, setHeroDetail] = useState<MovieDetail | null>(null);
   const [open, setOpen] = useState<MovieCard | null>(null);
-  const [pick, setPick] = useState<MovieCard | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const requestId = useRef(0);
+  const [panel, setPanel] = useState<'filters' | 'settings' | null>(null);
 
   useEffect(() => { fetchMeta().then(setMeta).catch(() => setMeta(null)); }, []);
 
-  const load = useCallback((f: Filters) => {
-    const id = ++requestId.current;
-    setStatus('loading');
-    setPick(null);
-    fetchDiscover(f, 1)
-      .then((r) => {
-        if (id !== requestId.current) return; // resposta de filtro antigo
-        setMovies(r.results);
-        setNextPage(r.nextPage);
-        setStatus('ready');
-      })
-      .catch(() => id === requestId.current && setStatus('error'));
-  }, []);
+  const rows = rowsFor(filters.mode);
+  const generation = filtersToQuery(filters).toString(); // muda => fileiras remontam
 
-  useEffect(() => { load(filters); }, [filters, load]);
-
-  const change = (f: Filters) => { saveSettings(f); setFilters(f); };
-
-  const loadMore = () => {
-    if (nextPage === null) return;
-    const id = requestId.current;
-    setLoadingMore(true);
-    fetchDiscover(filters, nextPage)
-      .then((r) => {
-        if (id !== requestId.current) return;
-        setMovies((prev) => {
-          const seen = new Set(prev.map((m) => m.id));
-          return [...prev, ...r.results.filter((m) => !seen.has(m.id))];
-        });
-        setNextPage(r.nextPage);
-      })
-      .catch(() => undefined)
-      .finally(() => setLoadingMore(false));
+  const change = (f: Filters) => {
+    saveSettings(f);
+    setFilters(f);
+    setLoaded({});
+    setHero(null);
   };
 
-  const showHouseBadge = !filters.soNossos;
+  const chooseProfile = (mode: Mode) => {
+    change({ ...filters, mode });
+    setProfileChosen(true);
+    window.scrollTo?.(0, 0);
+  };
+
+  const onLoaded = useCallback((key: string, movies: MovieCard[]) => {
+    setLoaded((prev) => ({ ...prev, [key]: movies }));
+    // Destaque inicial: sorteio entre os 10 primeiros de "Os mais bem avaliados".
+    if (key === 'top' && movies.length) setHero((h) => h ?? pickRandom(movies.slice(0, 10)));
+  }, []);
+
+  const allMovies = useMemo(() => {
+    const seen = new Map<number, MovieCard>();
+    Object.values(loaded).flat().forEach((m) => seen.set(m.id, m));
+    return [...seen.values()];
+  }, [loaded]);
+
+  // Hero sem "Os mais bem avaliados" (ex.: fileira vazia): usa o primeiro filme disponível.
+  const heroMovie = hero ?? allMovies[0] ?? null;
+
+  useEffect(() => {
+    setHeroDetail(null);
+    if (!heroMovie) return;
+    let alive = true;
+    fetchMovie(heroMovie.id, filters.houseProviderIds).then((d) => alive && setHeroDetail(d)).catch(() => undefined);
+    return () => { alive = false; };
+  }, [heroMovie?.id, filters.houseProviderIds]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const allSettled = rows.every((r) => r.key in loaded);
+  const empty = allSettled && allMovies.length === 0;
+
+  if (!profileChosen) return <ProfileGate onChoose={chooseProfile} />;
 
   return (
     <div className="app">
-      <header>
-        <h1>🍿 O que vamos ver?</h1>
-        <FilterBar filters={filters} meta={meta} onChange={change} onOpenSettings={() => setSettingsOpen(true)} />
-      </header>
+      <Header
+        filters={filters}
+        onChange={change}
+        onSwitchProfile={() => setProfileChosen(false)}
+        onOpenFilters={() => setPanel('filters')}
+        onOpenSettings={() => setPanel('settings')}
+      />
 
-      <main>
-        <RandomPick
-          pick={pick}
-          disabled={status !== 'ready' || movies.length === 0}
-          showHouseBadge={showHouseBadge}
-          onPick={() => setPick(pickRandom(movies))}
-          onOpen={setOpen}
-          onClose={() => setPick(null)}
-        />
+      <Hero
+        movie={heroMovie}
+        detail={heroDetail && heroDetail.id === heroMovie?.id ? heroDetail : null}
+        onOpen={setOpen}
+        onShuffle={() => setHero(pickRandom(allMovies))}
+        shuffleDisabled={allMovies.length === 0}
+      />
 
-        {status === 'loading' && <p className="status">Procurando filmes…</p>}
-        {status === 'error' && (
-          <div className="status">
-            <p>Não deu para carregar os filmes.</p>
-            <button type="button" className="secondary" onClick={() => load(filters)}>Tentar de novo</button>
-          </div>
-        )}
-        {status === 'ready' && movies.length === 0 && (nextPage === null ? (
-          <p className="status">Nenhum filme com esses filtros. Tente baixar a nota mínima ou tirar gêneros.</p>
-        ) : (
-          // O servidor varreu algumas páginas sem achar nada, mas ainda há mais para procurar.
-          <div className="status">
-            <p>Ainda não achei filmes com esses filtros entre os mais bem avaliados.</p>
-            <button type="button" className="secondary" disabled={loadingMore} onClick={loadMore}>
-              {loadingMore ? 'Procurando…' : 'Continuar procurando'}
-            </button>
-          </div>
+      <main className="rows" key={generation}>
+        {empty && <p className="status">Nenhum filme com esses filtros. Tente baixar a nota mínima em ⚙️ ou ligar mais serviços.</p>}
+        {rows.map((def, i) => (
+          <Row key={def.key} def={def} filters={filters} eager={i < EAGER_ROWS} onLoaded={onLoaded} onOpen={setOpen} />
         ))}
-        {status === 'ready' && movies.length > 0 && (
-          <>
-            <MovieList movies={movies} showHouseBadge={showHouseBadge} onOpen={setOpen} />
-            {nextPage !== null && (
-              <button type="button" className="secondary more" disabled={loadingMore} onClick={loadMore}>
-                {loadingMore ? 'Carregando…' : 'Carregar mais'}
-              </button>
-            )}
-          </>
-        )}
       </main>
 
       <Footer />
 
       {open && <MovieDetailSheet card={open} houseIds={filters.houseProviderIds} onClose={() => setOpen(null)} />}
-      {settingsOpen && (
-        <SettingsPanel filters={filters} meta={meta} onChange={change} onClose={() => setSettingsOpen(false)} />
-      )}
+      {panel === 'filters' && <FiltersPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}
+      {panel === 'settings' && <SettingsPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}
     </div>
   );
 }

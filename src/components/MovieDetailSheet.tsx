@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MovieCard, MovieDetail } from '../../shared/types';
 import { fetchMovie, img } from '../api';
 import { formatRating, formatRuntime } from '../format';
-import { Providers } from './MovieCardView';
+import { Providers } from './Providers';
 
 interface Props { card: MovieCard; houseIds: number[]; onClose: () => void }
 
@@ -17,12 +17,12 @@ export function MovieDetailSheet({ card, houseIds, onClose }: Props) {
   }, [card.id, houseIds]);
 
   const m = detail ?? card;
-  const backdrop = img(m.posterPath, 'w500');
+  const backdrop = img(m.backdropPath, 'w780') ?? img(m.posterPath, 'w500');
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={m.title} onClick={(e) => e.stopPropagation()}>
+      <div className="sheet detail" role="dialog" aria-modal="true" aria-label={m.title} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="close" aria-label="Fechar" onClick={onClose}>✕</button>
-        {backdrop && <img className="sheet-poster" src={backdrop} alt="" />}
+        {backdrop && <div className="detail-hero" style={{ backgroundImage: `url(${backdrop})` }} />}
         <h2>{m.title}{m.year ? ` (${m.year})` : ''}</h2>
         <div className="meta">
           <span>★ {m.voteAverage.toFixed(1)}</span>
@@ -34,7 +34,7 @@ export function MovieDetailSheet({ card, houseIds, onClose }: Props) {
         <Providers card={m} />
         {detail && (
           <div className="links">
-            {detail.trailerUrl && <a href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>}
+            {detail.trailerUrl && <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>}
             {detail.justWatchUrl && <a href={detail.justWatchUrl} target="_blank" rel="noreferrer">Onde assistir</a>}
             <a href={detail.tmdbUrl} target="_blank" rel="noreferrer">Ver no TMDB</a>
           </div>
