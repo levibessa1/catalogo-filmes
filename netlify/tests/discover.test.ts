@@ -111,3 +111,19 @@ test('chamadas ao TMDB têm timeout', async () => {
   const init = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
   expect(init.signal).toBeInstanceOf(AbortSignal);
 });
+
+test('no máximo 8 detalhes em paralelo', async () => {
+  const ids = Array.from({ length: 20 }, (_, i) => i + 1);
+  mockTmdb({ 1: { ids, total_pages: 1 } }, {});
+  const base = globalThis.fetch;
+  let active = 0;
+  let peak = 0;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const isDetail = /\/movie\/\d+\?/.test(String(input));
+    if (isDetail) { active++; peak = Math.max(peak, active); await new Promise((r) => setTimeout(r, 2)); }
+    try { return await base(input, init); } finally { if (isDetail) active--; }
+  }) as typeof fetch;
+  await handler(req());
+  expect(peak).toBeLessThanOrEqual(8);
+  expect(peak).toBeGreaterThan(1);
+});

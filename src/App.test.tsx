@@ -119,3 +119,25 @@ test('rodapé com créditos', async () => {
   await enter();
   expect(screen.getByRole('contentinfo')).toHaveTextContent('Dados: TMDB · Disponibilidade: JustWatch');
 });
+
+test('"Ver mais" que responde depois de trocar filtro não contamina a tela nova', async () => {
+  let release!: (r: Response) => void;
+  byGenre['16'] = { results: ANIM, nextPage: 2 };
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    if (url.searchParams.get('page') === '2') return new Promise<Response>((res) => { release = res; });
+    return base(input, init);
+  }) as typeof fetch;
+  await enter();
+  const anim = await screen.findByRole('region', { name: 'Animação' });
+  fireEvent.click(within(anim).getByRole('button', { name: 'Ver mais' }));
+  await waitFor(() => expect(release).toBeDefined());
+  byGenre = {}; // depois de trocar o filtro, nada mais tem filmes
+  fireEvent.click(screen.getByRole('button', { name: /Só os nossos/ }));
+  await screen.findByText(/Nenhum filme com esses filtros/);
+  release(Response.json({ results: [card({ id: 77, title: 'Filme Velho' })], nextPage: null }));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.getByRole('button', { name: /Sorteia/ })).toBeDisabled();
+  expect(screen.queryByText('Filme Velho')).not.toBeInTheDocument();
+});

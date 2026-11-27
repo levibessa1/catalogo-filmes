@@ -22,6 +22,11 @@ export function Row({ def, filters, eager, onLoaded, onOpen }: Props) {
   const [visible, setVisible] = useState(eager);
   const ref = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true; // StrictMode desmonta e remonta
+    return () => { mounted.current = false; };
+  }, []);
   const rowFilters = { ...filters, genreIds: def.genreId === null ? [] : [def.genreId] };
 
   // Carrega só quando a fileira chega perto da tela.
@@ -62,6 +67,7 @@ export function Row({ def, filters, eager, onLoaded, onOpen }: Props) {
     setLoadingMore(true);
     fetchDiscover(rowFilters, nextPage)
       .then((r) => {
+        if (!mounted.current) return; // fileira de um filtro antigo
         const seen = new Set(movies.map((m) => m.id));
         const merged = [...movies, ...r.results.filter((m) => !seen.has(m.id))];
         setMovies(merged);
@@ -69,7 +75,7 @@ export function Row({ def, filters, eager, onLoaded, onOpen }: Props) {
         onLoaded(def.key, merged);
       })
       .catch(() => undefined)
-      .finally(() => setLoadingMore(false));
+      .finally(() => mounted.current && setLoadingMore(false));
   };
 
   const scroll = (dir: 1 | -1) => {
