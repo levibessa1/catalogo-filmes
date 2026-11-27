@@ -88,9 +88,17 @@ export default function App() {
             <button type="button" className="secondary" onClick={() => load(filters)}>Tentar de novo</button>
           </div>
         )}
-        {status === 'ready' && movies.length === 0 && (
+        {status === 'ready' && movies.length === 0 && (nextPage === null ? (
           <p className="status">Nenhum filme com esses filtros. Tente baixar a nota mínima ou tirar gêneros.</p>
-        )}
+        ) : (
+          // O servidor varreu algumas páginas sem achar nada, mas ainda há mais para procurar.
+          <div className="status">
+            <p>Ainda não achei filmes com esses filtros entre os mais bem avaliados.</p>
+            <button type="button" className="secondary" disabled={loadingMore} onClick={loadMore}>
+              {loadingMore ? 'Procurando…' : 'Continuar procurando'}
+            </button>
+          </div>
+        ))}
         {status === 'ready' && movies.length > 0 && (
           <>
             <MovieList movies={movies} showHouseBadge={showHouseBadge} onOpen={setOpen} />

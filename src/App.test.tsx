@@ -20,12 +20,14 @@ const CARDS = [
 let discoverUrls: URL[] = [];
 let discoverStatus = 200;
 let discoverResults: MovieCard[] = CARDS;
+let discoverNext: number | null = null;
 
 beforeEach(() => {
   localStorage.clear();
   discoverUrls = [];
   discoverStatus = 200;
   discoverResults = CARDS;
+  discoverNext = null;
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost');
     if (url.pathname === '/api/meta') {
@@ -33,7 +35,7 @@ beforeEach(() => {
     }
     discoverUrls.push(url);
     if (discoverStatus !== 200) return Response.json({ error: 'x' }, { status: discoverStatus });
-    return Response.json({ results: discoverResults, nextPage: null });
+    return Response.json({ results: discoverResults, nextPage: discoverNext });
   }) as typeof fetch;
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -95,4 +97,16 @@ test('erro da API mostra "Tentar de novo" que refaz a chamada', async () => {
   fireEvent.click(retry);
   expect(await screen.findByText(/Divertida Mente 2/)).toBeInTheDocument();
   expect(discoverUrls.length).toBeGreaterThan(before);
+});
+
+test('vazio mas com mais páginas: "Continuar procurando" busca a próxima', async () => {
+  discoverResults = [];
+  discoverNext = 6;
+  render(<App />);
+  const more = await screen.findByRole('button', { name: 'Continuar procurando' });
+  discoverResults = CARDS;
+  discoverNext = null;
+  fireEvent.click(more);
+  expect(await screen.findByText(/Divertida Mente 2/)).toBeInTheDocument();
+  expect(discoverUrls.at(-1)?.searchParams.get('page')).toBe('6');
 });

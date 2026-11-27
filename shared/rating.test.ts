@@ -22,8 +22,16 @@ describe('resolveRating', () => {
     expect(resolveRating(rd({ US: [us] }))?.value).toBe(br);
   });
 
-  test('usa a primeira certificação BR não vazia', () => {
+  test('ignora certificações BR vazias', () => {
     expect(resolveRating(rd({ BR: ['', 'L'] }))).toEqual({ value: 'L', source: 'BR' });
+  });
+
+  test('com várias BR usa a mais rígida', () => {
+    expect(resolveRating(rd({ BR: ['12', '14', 'L'] }))).toEqual({ value: '14', source: 'BR' });
+  });
+
+  test('com várias US usa a mais rígida', () => {
+    expect(resolveRating(rd({ US: ['PG-13', 'R'] }))).toEqual({ value: '16', source: 'US', original: 'R' });
   });
 
   test('AL vira L', () => {

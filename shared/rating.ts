@@ -23,16 +23,22 @@ function certsFor(rd: ReleaseDates, country: string): string[] {
 export function resolveRating(rd: ReleaseDates | undefined): MovieRating | null {
   if (!rd) return null;
 
-  for (const c of certsFor(rd, 'BR')) {
-    const value = BR_ALIASES[c] ?? c;
-    if (BR_SCALE.includes(value as BrRating)) return { value: value as BrRating, source: 'BR' };
-  }
-  for (const c of certsFor(rd, 'US')) {
-    const value = US_TO_BR[c];
-    if (value) return { value, source: 'US', original: c };
+  // Vários lançamentos (cinema, TV, digital) podem ter classificações diferentes: usa a mais rígida.
+  const br = certsFor(rd, 'BR')
+    .map((c) => BR_ALIASES[c] ?? c)
+    .filter((c): c is BrRating => BR_SCALE.includes(c as BrRating));
+  if (br.length) return { value: strictest(br), source: 'BR' };
+
+  const us = certsFor(rd, 'US').filter((c) => US_TO_BR[c]);
+  if (us.length) {
+    const original = us.reduce((a, b) => (rank(US_TO_BR[b]) > rank(US_TO_BR[a]) ? b : a));
+    return { value: US_TO_BR[original], source: 'US', original };
   }
   return null;
 }
+
+const rank = (r: BrRating) => BR_SCALE.indexOf(r);
+const strictest = (rs: BrRating[]) => rs.reduce((a, b) => (rank(b) > rank(a) ? b : a));
 
 export function isAllowed(rating: BrRating, limit: BrRating): boolean {
   return BR_SCALE.indexOf(rating) <= BR_SCALE.indexOf(limit);

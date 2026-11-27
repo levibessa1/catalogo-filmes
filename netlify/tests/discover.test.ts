@@ -93,3 +93,21 @@ test('sem TMDB_TOKEN => 500', async () => {
   expect(res.status).toBe(500);
   expect(await res.json()).toEqual({ error: 'Servidor sem TMDB_TOKEN' });
 });
+
+test('um detalhe com erro (404/429) é pulado, não derruba a página', async () => {
+  mockTmdb({ 1: { ids: [1, 2, 3], total_pages: 1 } }, { 1: [8], 2: [8], 3: [8] });
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('/movie/2?') ? new Response('{}', { status: 404 }) : base(input, init)) as typeof fetch;
+  const res = await handler(req());
+  expect(res.status).toBe(200);
+  expect((await res.json()).results.map((c: { id: number }) => c.id)).toEqual([1, 3]);
+});
+
+test('chamadas ao TMDB têm timeout', async () => {
+  const calls = mockTmdb({ 1: { ids: [], total_pages: 1 } }, {});
+  void calls;
+  await handler(req());
+  const init = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
+  expect(init.signal).toBeInstanceOf(AbortSignal);
+});

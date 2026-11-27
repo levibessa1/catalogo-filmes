@@ -3,7 +3,7 @@ import { MAX_DISCOVER_PAGES, PAGE_SIZE } from '../../shared/config';
 import { buildDiscoverParams, parseFilters } from '../../shared/filters';
 import type { DiscoverResponse, MovieCard } from '../../shared/types';
 import { keepCard, toMovieCard, type TmdbMovieDetails } from '../lib/enrich';
-import { errorResponse, tmdbGet } from '../lib/tmdb';
+import { MissingTokenError, errorResponse, tmdbGet } from '../lib/tmdb';
 
 type DiscoverPage = { total_pages: number; results: { id: number }[] };
 
@@ -26,13 +26,18 @@ export default async (req: Request): Promise<Response> => {
 
     for (let scanned = 0; scanned < MAX_DISCOVER_PAGES; scanned++, page++) {
       const disc = await tmdbGet<DiscoverPage>('/discover/movie', buildDiscoverParams(f, page));
-      const cards = await Promise.all(
+      // Um filme com erro (removido, 429...) é pulado; só o discover derruba a página.
+      const settled = await Promise.allSettled(
         disc.results.map((r) =>
           tmdbGet<TmdbMovieDetails>(`/movie/${r.id}`, new URLSearchParams({ append_to_response: 'release_dates,watch/providers' })),
         ),
       );
-      for (const d of cards) {
-        const card = toMovieCard(d, f.houseProviderIds);
+      for (const s of settled) {
+        if (s.status === 'rejected') {
+          if (s.reason instanceof MissingTokenError) throw s.reason;
+          continue;
+        }
+        const card = toMovieCard(s.value, f.houseProviderIds);
         if (keepCard(card, f)) results.push(card);
       }
       const lastPage = Math.min(disc.total_pages, 500);
