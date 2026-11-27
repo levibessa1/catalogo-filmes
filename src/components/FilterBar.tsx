@@ -23,7 +23,7 @@ export function FilterBar({ filters, meta, onChange, onOpenSettings }: Props) {
   const houseNames = meta
     ? meta.providers.filter((p) => filters.houseProviderIds.includes(p.id)).map((p) => p.name)
     : [];
-  const houseLabel = [...new Set(houseNames.map((n) => n.replace(/ Standard with Ads$/, '')))].join(' · ') || 'Netflix · Prime Video';
+  const houseLabel = [...new Set(houseNames.map((n) => n.replace(/( Standard)? with Ads$/, '').replace(/^Amazon /, '')))].join(' · ') || 'Netflix · Prime Video';
 
   return (
     <div className="filters">

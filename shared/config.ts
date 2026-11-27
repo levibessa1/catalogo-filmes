@@ -1,7 +1,7 @@
 import type { BrRating, Filters } from './types';
 
-/** Netflix, Netflix Standard with Ads, Amazon Prime Video (TMDB, região BR). */
-export const HOUSE_PROVIDER_IDS: number[] = [8, 1796, 119];
+/** Netflix, Netflix Standard with Ads, Amazon Prime Video, Amazon Prime Video with Ads (TMDB, BR; conferido em 2026-11-27). */
+export const HOUSE_PROVIDER_IDS: number[] = [8, 1796, 119, 2100];
 
 export const BR_SCALE: BrRating[] = ['L', '10', '12', '14', '16', '18'];
 

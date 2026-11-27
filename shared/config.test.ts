@@ -1,7 +1,7 @@
 import { DEFAULT_FILTERS, HOUSE_PROVIDER_IDS, BR_SCALE, PAGE_SIZE, MAX_DISCOVER_PAGES } from './config';
 
 test('DEFAULT_FILTERS bate com o spec', () => {
-  expect(HOUSE_PROVIDER_IDS).toEqual([8, 1796, 119]);
+  expect(HOUSE_PROVIDER_IDS).toEqual([8, 1796, 119, 2100]);
   expect(DEFAULT_FILTERS).toMatchObject({
     mode: 'familia', soNossos: true,
     houseProviderIds: HOUSE_PROVIDER_IDS, providerIds: [],

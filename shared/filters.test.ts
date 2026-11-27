@@ -35,7 +35,7 @@ describe('parseFilters / filtersToQuery', () => {
 describe('buildDiscoverParams', () => {
   test('soNossos força serviços da casa e flatrate', () => {
     const p = buildDiscoverParams(f({ soNossos: true, providerIds: [337], accessTypes: ['rent'] }), 1);
-    expect(p.get('with_watch_providers')).toBe('8|1796|119');
+    expect(p.get('with_watch_providers')).toBe('8|1796|119|2100');
     expect(p.get('with_watch_monetization_types')).toBe('flatrate');
   });
 
@@ -76,5 +76,5 @@ describe('buildDiscoverParams', () => {
 
 test('house vazio volta para os serviços padrão da casa', () => {
   const r = parseFilters(new URLSearchParams('house='));
-  expect(r.ok && r.filters.houseProviderIds).toEqual([8, 1796, 119]);
+  expect(r.ok && r.filters.houseProviderIds).toEqual([8, 1796, 119, 2100]);
 });
