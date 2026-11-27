@@ -31,6 +31,7 @@ export interface MovieCard {
   title: string;
   year: number | null;
   posterPath: string | null;
+  backdropPath: string | null;
   voteAverage: number;
   runtime: number | null;
   rating: MovieRating | null;

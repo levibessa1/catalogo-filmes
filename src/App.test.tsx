@@ -5,7 +5,7 @@ import type { MovieCard } from '../shared/types';
 import App from './App';
 
 const card = (over: Partial<MovieCard>): MovieCard => ({
-  id: 1, title: 'Divertida Mente 2', year: 2024, posterPath: '/a.jpg', voteAverage: 7.6, runtime: 96,
+  id: 1, title: 'Divertida Mente 2', year: 2024, posterPath: '/a.jpg', backdropPath: '/bk.jpg', voteAverage: 7.6, runtime: 96,
   rating: { value: 'L', source: 'BR' },
   providers: { flatrate: [{ id: 8, name: 'Netflix', logoPath: '/n.png' }], rent: [], buy: [] },
   isHouse: true, ...over,

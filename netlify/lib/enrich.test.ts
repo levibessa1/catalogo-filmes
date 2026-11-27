@@ -73,3 +73,8 @@ describe('keepCard', () => {
     expect(keepCard(card({ flatrate: [8] }), f({ soNossos: false }))).toBe(true);
   });
 });
+
+test('toMovieCard preenche backdropPath', () => {
+  expect(toMovieCard(details({ backdrop_path: '/b.jpg' }), [8]).backdropPath).toBe('/b.jpg');
+  expect(toMovieCard(details(), [8]).backdropPath).toBeNull();
+});

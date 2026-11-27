@@ -11,6 +11,7 @@ export interface TmdbMovieDetails {
   title: string;
   release_date?: string;
   poster_path: string | null;
+  backdrop_path?: string | null;
   vote_average: number;
   runtime?: number | null;
   overview?: string;
@@ -31,6 +32,7 @@ export function toMovieCard(d: TmdbMovieDetails, houseIds: number[]): MovieCard 
     title: d.title,
     year: Number.isFinite(year) ? year : null,
     posterPath: d.poster_path,
+    backdropPath: d.backdrop_path ?? null,
     voteAverage: d.vote_average,
     runtime: d.runtime ? d.runtime : null,
     rating: resolveRating(d.release_dates),
