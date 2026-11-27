@@ -11,7 +11,7 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "types": ["vitest/globals", "node", "@testing-library/jest-dom"]
+    "types": ["vitest/globals", "node"]
   },
-  "include": ["src", "shared", "netlify", "vite.config.ts"]
+  "include": ["src", "shared", "netlify", "vite.config.ts", "vitest.setup.ts"]
 }
