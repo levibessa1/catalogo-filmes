@@ -369,6 +369,88 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .app[data-perfil='familia'] .genre-chip[aria-pressed='true'] { background: var(--latao-polido); color: var(--veludo); }
 .app[data-perfil='familia'] .genre-chip[aria-pressed='true'] .icon { color: inherit; }
 
+/* ---------- Perfil Casal: sala de cinema ----------
+   Tudo escopado aqui; a Família não muda. Só se mexe o projetor aquecendo
+   e a imagem acendendo. */
+.app[data-perfil='casal'] { --luz: 255, 214, 140; position: relative; isolation: isolate; }
+/* Parede da sala: listras finas só nas bordas da página. */
+.app[data-perfil='casal']::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .6;
+  background: repeating-linear-gradient(90deg, rgba(122, 28, 42, .55) 0 7px, rgba(200, 161, 90, .16) 7px 14px);
+  -webkit-mask: linear-gradient(90deg, #000 0 8px, transparent 8px calc(100% - 8px), #000 calc(100% - 8px));
+  mask: linear-gradient(90deg, #000 0 8px, transparent 8px calc(100% - 8px), #000 calc(100% - 8px)); }
+
+/* A sala: o destaque deixa de ser arco e vira um salão escuro com telão. */
+.app[data-perfil='casal'] .hero.sala { min-height: 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center;
+  gap: 14px; padding: clamp(18px, 3vw, 32px) clamp(14px, 3vw, 40px) calc(18px + clamp(14px, 2vw, 22px));
+  background: linear-gradient(180deg, #22090f 0%, #170609 100%); }
+.app[data-perfil='casal'] .hero.sala::after { box-shadow: inset 0 0 0 1px rgba(200, 161, 90, .4); }
+/* Facho do projetor: vem de trás da plateia, de baixo. */
+.app[data-perfil='casal'] .hero.sala::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: conic-gradient(from 168deg at 50% 112%, transparent 0deg, rgba(var(--luz), .07) 8deg, rgba(var(--luz), .11) 12deg,
+    rgba(var(--luz), .07) 16deg, transparent 24deg); }
+.app[data-perfil='casal'] .hero.sala:has(.tela[aria-busy='true'])::before {
+  background: conic-gradient(from 168deg at 50% 112%, transparent 0deg, rgba(var(--luz), .12) 7deg, rgba(var(--luz), .24) 12deg,
+    rgba(var(--luz), .12) 17deg, transparent 24deg);
+  animation: aquece 1.6s ease-in-out infinite alternate; }
+.app[data-perfil='casal'] .hero.sala .hero-body { padding: 0; max-width: 680px; gap: 8px; }
+.app[data-perfil='casal'] .hero.sala .hero-label { font-size: .7rem; }
+.app[data-perfil='casal'] .hero.sala :is(.hero-label, .hero-meta, .hero-overview) { transition: opacity 1.2s ease-out; }
+.app[data-perfil='casal'] .hero.sala:has(.tela[aria-busy='true']) :is(.hero-label, .hero-meta, .hero-overview) { opacity: 0; transition: none; }
+
+/* Telão moderno: largo (2,39:1), moldura preta fina, reflexo quente embaixo. */
+/* No computador o telão para em ~46% da altura da janela, para a sala caber na primeira tela. */
+.app[data-perfil='casal'] .tela { position: relative; z-index: 1; width: min(100%, 960px, calc(46vh * 2.39)); aspect-ratio: 2.39 / 1; flex: none;
+  border-radius: 4px; padding: 3px; background: #060203;
+  box-shadow: 0 18px 40px -12px rgba(var(--luz), .22), 0 0 0 1px rgba(255, 255, 255, .04); }
+.app[data-perfil='casal'] .tela-imagem { position: relative; width: 100%; height: 100%; border-radius: 2px; overflow: hidden; background: #0c0405; }
+.app[data-perfil='casal'] .tela-imagem::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6, 2, 3, .75), transparent 55%); }
+.app[data-perfil='casal'] .tela-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.app[data-perfil='casal'] .tela-titulo { position: absolute; left: 12px; right: 12px; bottom: clamp(8px, 2vw, 20px); z-index: 2; margin: 0;
+  text-align: center; font-size: clamp(1.25rem, 3.6vw, 2.6rem); line-height: 1.1; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
+.app[data-perfil='casal'] .tela-msg { position: absolute; left: 0; right: 0; bottom: clamp(10px, 2vw, 22px); z-index: 2; text-align: center;
+  font-size: .8rem; letter-spacing: .04em; color: #ffe7b8; }
+
+/* Aquecendo: tela apagada com o brilho do projetor pulsando; título e dados escondidos (mas no DOM). */
+.app[data-perfil='casal'] .tela[aria-busy='true'] { box-shadow: 0 18px 50px -10px rgba(var(--luz), .4), 0 0 0 1px rgba(255, 255, 255, .05); }
+.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-img,
+.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-titulo,
+.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-imagem::after { opacity: 0; }
+.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-imagem::before { content: ''; position: absolute; inset: 0; z-index: 1; opacity: .8;
+  background: radial-gradient(70% 120% at 50% 55%, rgba(var(--luz), .55), rgba(var(--luz), .12) 45%, transparent 75%);
+  animation: aquece 1.6s ease-in-out infinite alternate; }
+@keyframes aquece { from { opacity: .45; } to { opacity: 1; } }
+/* Acendendo: a imagem chega quente e assenta. Já em cache (.ja): sem atraso. */
+.app[data-perfil='casal'] .tela:not([aria-busy='true']):not(.ja) .tela-img { animation: acende 1.2s ease-out both; }
+.app[data-perfil='casal'] .tela:not([aria-busy='true']):not(.ja) .tela-titulo { animation: surge 1.2s ease-out both; }
+@keyframes acende { 0% { filter: brightness(2.2) sepia(.9) saturate(1.6); opacity: .2; } 55% { filter: brightness(1.4) sepia(.4); opacity: 1; } 100% { filter: none; opacity: 1; } }
+@keyframes surge { 0%, 45% { opacity: 0; } 100% { opacity: 1; } }
+
+/* Poltronas: uma fileira só, encostos baixos, quase do tom da sala. */
+.app[data-perfil='casal'] .poltronas { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; opacity: .85; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='18'%3E%3Cpath d='M3 18V9a12 7 0 0 1 24 0v9z' fill='%23120408'/%3E%3Cpath d='M5 9a10 6 0 0 1 20 0' fill='none' stroke='%23c8a15a' stroke-opacity='.22' stroke-width='1'/%3E%3C/svg%3E") -6px 0 / 30px 18px repeat-x; }
+
+/* Película: só a fileira dos mais bem avaliados, furinhos de latão em cima e embaixo. */
+.app[data-perfil='casal'] .row.pelicula .row-track { padding-block: 16px; background-color: #120406;
+  background-image: radial-gradient(circle, rgba(200, 161, 90, .36) 1.8px, transparent 2.2px), radial-gradient(circle, rgba(200, 161, 90, .36) 1.8px, transparent 2.2px);
+  background-size: 13px 10px; background-position: 3px 1px, 3px calc(100% - 1px); background-repeat: repeat-x;
+  background-attachment: local; }
+.app[data-perfil='casal'] .row.pelicula .poster-card { border-radius: 3px; }
+.app[data-perfil='casal'] .row.pelicula .row-arrow { top: 16px; bottom: 16px; }
+
+/* Detalhes: a sala escurece e o topo do painel vira o telão. */
+.app[data-perfil='casal'] .sheet-backdrop { background: rgba(6, 1, 3, .86); }
+.app[data-perfil='casal'] .detail-hero { aspect-ratio: auto; margin-top: 0; padding: 16px; padding-right: 64px;
+  background: linear-gradient(180deg, #22090f, var(--superficie)); }
+@media (min-width: 700px) { .app[data-perfil='casal'] .detail-hero { padding: 24px 72px 20px; } }
+.app[data-perfil='casal'] .detail-hero::after { content: none; }
+@media (max-width: 699px) { .app[data-perfil='casal'] .detail-hero { padding-top: 60px; padding-right: 16px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Luz parada, sem pulsar nem acender. */
+  .app[data-perfil='casal'] .tela[aria-busy='true'] .tela-imagem::before { opacity: .8; }
+  .app[data-perfil='casal'] .hero.sala :is(.hero-label, .hero-meta, .hero-overview) { transition: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [hidden] { display: none !important; }
 *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

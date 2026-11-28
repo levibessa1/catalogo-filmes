@@ -552,3 +552,51 @@ test('Família: app marcado e gêneros com desenho; Casal sem', async () => {
   expect(container.querySelector('.app')).toHaveAttribute('data-perfil', 'casal');
   expect(within(bar2).getByRole('button', { name: 'Aventura' }).querySelector('svg')).toBeNull();
 });
+
+test('Casal: destaque aquece até a imagem carregar', async () => {
+  await enter('Casal');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  expect(within(hero).getByRole('status')).toHaveTextContent('Preparando a sessão…');
+  const img = await waitFor(() => { const i = hero.querySelector('img.tela-img'); expect(i).not.toBeNull(); return i!; });
+  fireEvent.load(img);
+  await waitFor(() => expect(within(hero).queryByRole('status')).not.toBeInTheDocument());
+  expect(within(hero).getByRole('heading', { name: /Divertida Mente 2|Paddington 2/ })).toBeInTheDocument();
+});
+test('Casal: filme sem imagem nenhuma não fica aquecendo', async () => {
+  byGenre[''] = { results: [card({ id: 41, title: 'Sem Imagem', posterPath: null, backdropPath: null })] };
+  await enter('Casal');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await within(hero).findByRole('heading', { name: 'Sem Imagem' });
+  expect(within(hero).queryByRole('status')).not.toBeInTheDocument();
+});
+test('Casal: Outra sugestão volta a aquecer', async () => {
+  await enter('Casal');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  fireEvent.load(await waitFor(() => hero.querySelector('img.tela-img')!));
+  await waitFor(() => expect(within(hero).queryByRole('status')).not.toBeInTheDocument());
+  const before = within(hero).getByRole('heading').textContent;
+  // Math.random também sorteia a frase e o destaque inicial: escolha o próximo valor para cair no OUTRO filme do TOP (2 filmes)
+  vi.spyOn(Math, 'random').mockReturnValue(before === 'Divertida Mente 2' ? 0.99 : 0);
+  fireEvent.click(within(hero).getByRole('button', { name: /Outra sugestão/ }));
+  await waitFor(() => expect(within(hero).getByRole('heading').textContent).not.toBe(before));
+  expect(within(hero).getByRole('status')).toBeInTheDocument();
+});
+test('Casal: detalhes param de aquecer quando a busca falha', async () => {
+  await enter('Casal');
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
+  const sheet = await screen.findByRole('dialog');
+  await within(sheet).findByText('Não deu para carregar os detalhes.');
+  const img = sheet.querySelector('img.tela-img');
+  if (img) fireEvent.error(img);
+  await waitFor(() => expect(within(sheet).queryByRole('status')).not.toBeInTheDocument());
+});
+test('Família continua com o destaque antigo, sem telão', async () => {
+  await enter('Família');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  expect(hero.querySelector('.tela')).toBeNull();
+});
+test('película só na fileira dos mais bem avaliados', async () => {
+  await enter('Casal');
+  expect(await screen.findByRole('region', { name: 'Os mais bem avaliados' })).toHaveClass('pelicula');
+});

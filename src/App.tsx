@@ -133,6 +133,7 @@ export default function App() {
         onOpen={setOpen}
         onShuffle={() => setHero(pickRandom(allMovies))}
         shuffleDisabled={allMovies.length === 0}
+        variant={filters.mode === 'casal' ? 'sala' : 'palco'}
       />
 
       <GenreBar genres={genres} selected={genreId} onSelect={onSelectGenre} showIcons={filters.mode === 'familia'} />
@@ -160,6 +161,7 @@ export default function App() {
           card={open}
           houseIds={filters.houseProviderIds}
           onClose={() => setOpen(null)}
+          variant={filters.mode === 'casal' ? 'sala' : 'palco'}
           favorite={{
             active: fav.isFavorite(open.id),
             disabled: !fav.writable,

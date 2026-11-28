@@ -4,15 +4,18 @@ import { fetchMovie, img } from '../api';
 import { formatRating, formatRuntime, formatScore } from '../format';
 import { IconPlay } from './Icons';
 import { Providers } from './Providers';
+import { Screen } from './Screen';
 
 interface Props {
   card: MovieCard;
   houseIds: number[];
   onClose: () => void;
   favorite: { active: boolean; disabled: boolean; label: string; onToggle: () => void };
+  /** 'sala' (Casal): a imagem do topo vira o telão. */
+  variant: 'palco' | 'sala';
 }
 
-export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
+export function MovieDetailSheet({ card, houseIds, onClose, favorite, variant }: Props) {
   const [detail, setDetail] = useState<MovieDetail | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -30,7 +33,9 @@ export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet detail" role="dialog" aria-modal="true" aria-label={m.title} onClick={(e) => e.stopPropagation()}>
         <button type="button" className="close" aria-label="Fechar" onClick={onClose}>✕</button>
-        {backdrop && <div className="detail-hero" style={{ backgroundImage: `url(${backdrop})` }} />}
+        {backdrop && (variant === 'sala'
+          ? <div className="detail-hero"><Screen src={backdrop} loading={!detail && !failed} /></div>
+          : <div className="detail-hero" style={{ backgroundImage: `url(${backdrop})` }} />)}
         <h2>{m.title}{m.year ? ` (${m.year})` : ''}</h2>
         <div className="meta">
           {showScore && <span>★ {formatScore(m.voteAverage)}</span>}

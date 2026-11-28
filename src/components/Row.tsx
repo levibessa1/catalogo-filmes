@@ -86,7 +86,7 @@ export function Row({ def, filters, eager, onLoaded, onOpen }: Props) {
   if (state === 'hidden') return null;
 
   return (
-    <section className="row" aria-label={def.title} ref={ref}>
+    <section className={def.key === 'top' ? 'row pelicula' : 'row'} aria-label={def.title} ref={ref}>
       <h2 className="row-title">{def.title}</h2>
       <div className="row-wrap">
         <button type="button" className="row-arrow left" aria-hidden="true" tabIndex={-1} onClick={() => scroll(-1)}>‹</button>
