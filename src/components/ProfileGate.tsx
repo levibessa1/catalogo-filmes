@@ -1,8 +1,8 @@
 import type { Mode } from '../../shared/types';
 
 const PROFILES: { mode: Mode; label: string; emoji: string; color: string }[] = [
-  { mode: 'familia', label: 'Família', emoji: '👨‍👩‍👧', color: 'var(--sage)' },
-  { mode: 'casal', label: 'Casal', emoji: '💑', color: 'var(--accent)' },
+  { mode: 'familia', label: 'Família', emoji: '👨‍👩‍👧', color: 'var(--superficie-2)' },
+  { mode: 'casal', label: 'Casal', emoji: '💑', color: 'var(--veludo-alto)' },
 ];
 
 export function ProfileGate({ onChoose }: { onChoose: (mode: Mode) => void }) {
