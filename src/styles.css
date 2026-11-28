@@ -23,7 +23,6 @@
   --poster-w: 112px;
   --gutter: 16px;
   --safe-top: env(safe-area-inset-top, 0px);
-  --header-h: calc(64px + var(--safe-top));
   /* Altura do cabeçalho: medida de verdade (useCssHeightVar); este é só o valor de reserva antes da medição. */
   --topbar-h: calc(64px + var(--safe-top));
   --nav-h: 64px;
@@ -66,7 +65,7 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .profile-name { font-size: 1.1rem; font-weight: 500; }
 
 /* ---------- Cabeçalho ---------- */
-.topbar { position: fixed; inset: 0 0 auto; z-index: 20; padding: calc(12px + var(--safe-top)) var(--gutter) 8px; min-height: var(--header-h);
+.topbar { position: fixed; inset: 0 0 auto; z-index: 20; padding: calc(12px + var(--safe-top)) var(--gutter) 8px; min-height: calc(64px + var(--safe-top));
   background: linear-gradient(180deg, rgba(28, 8, 12, .9) 0%, rgba(28, 8, 12, 0) 100%);
   transition: background var(--ease), box-shadow var(--ease); }
 .topbar.solid { background: rgba(28, 8, 12, .9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -300,7 +299,7 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .bottom-nav-item .icon { font-size: 1.35rem; }
 .bottom-nav-item:hover { color: var(--marfim); }
 .bottom-nav-item[aria-current='page'] { color: var(--latao); font-weight: 700; }
-.favorites { padding: calc(var(--header-h) + 24px) var(--gutter) 24px; }
+.favorites { padding: calc(var(--topbar-h) + 24px) var(--gutter) 24px; }
 .fav-title { margin: 0 0 6px; font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: .01em; }
 .fav-count { margin: 0 0 16px; color: var(--marfim-suave); }
 .search-box { width: 100%; min-height: 48px; padding: 0 20px; margin: 8px 0 24px; border-radius: 999px;
