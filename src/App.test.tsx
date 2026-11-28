@@ -1,0 +1,405 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { saveHouseCode } from './houseCode';
+import type { MovieCard } from '../shared/types';
+import App from './App';
+
+const card = (over: Partial<MovieCard>): MovieCard => ({
+  id: 1, title: 'Divertida Mente 2', year: 2024, posterPath: '/a.jpg', backdropPath: '/bk.jpg', voteAverage: 7.6, runtime: 96,
+  rating: { value: 'L', source: 'BR' },
+  providers: { flatrate: [{ id: 8, name: 'Netflix', logoPath: '/n.png' }], rent: [], buy: [] },
+  isHouse: true, ...over,
+});
+
+const TOP = [card({}), card({ id: 2, title: 'Paddington 2', backdropPath: null, isHouse: false })];
+const ANIM = [card({ id: 3, title: 'Wall-E' })];
+
+/** Respostas por gênero ('' = sem gênero). */
+let byGenre: Record<string, { status?: number; results?: MovieCard[]; nextPage?: number | null }>;
+let discoverUrls: URL[];
+let favs: MovieCard[];
+let writable: boolean;
+let searchResults: Record<string, MovieCard[]>;
+let searchUrls: URL[];
+let writeStatus: number;
+let writes: { method: string; code: string | null; url: URL }[];
+
+beforeEach(() => {
+  localStorage.clear();
+  discoverUrls = [];
+  favs = [];
+  writable = true;
+  searchResults = {};
+  searchUrls = [];
+  writes = [];
+  writeStatus = 200;
+  byGenre = { '': { results: TOP }, '16': { results: ANIM } };
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    if (url.pathname === '/api/meta') {
+      return Response.json({ providers: [{ id: 8, name: 'Netflix', logoPath: null }], genres: [] });
+    }
+    if (url.pathname.startsWith('/api/favorites')) {
+      const method = init?.method ?? 'GET';
+      if (method === 'GET') return Response.json({ results: favs.map((c) => ({ ...c, addedAt: '2026-01-01T00:00:00Z' })), writable });
+      writes.push({ method, code: new Headers(init?.headers).get('X-House-Code'), url });
+      if (writeStatus !== 200) return Response.json({ error: 'x' }, { status: writeStatus });
+      const id = Number(url.pathname.split('/').at(-1));
+      if (method === 'PUT') favs = [...favs, ...[...Object.values(searchResults).flat(), ...TOP, ...ANIM].filter((c) => c.id === id)];
+      else favs = favs.filter((c) => c.id !== id);
+      return Response.json({ ok: true });
+    }
+    if (url.pathname === '/api/search') {
+      searchUrls.push(url);
+      return Response.json({ results: searchResults[url.searchParams.get('q') ?? ''] ?? [] });
+    }
+    if (url.pathname.startsWith('/api/movie/')) return Response.json({ error: 'x' }, { status: 502 });
+    discoverUrls.push(url);
+    const r = byGenre[url.searchParams.get('genres') ?? ''] ?? { results: [] };
+    if (r.status) return Response.json({ error: 'x' }, { status: r.status });
+    return Response.json({ results: r.results ?? [], nextPage: r.nextPage ?? null });
+  }) as typeof fetch;
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+const enter = async (profile: 'Família' | 'Casal' = 'Família') => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: profile }));
+};
+const row = (title: string) => screen.getByRole('region', { name: title });
+
+test('abre em "Quem vai assistir hoje?" e Família mostra as fileiras', async () => {
+  render(<App />);
+  expect(screen.getByText('Quem vai assistir hoje?')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Família' }));
+  expect(await screen.findByRole('region', { name: 'Os mais bem avaliados' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'Animação' })).toBeInTheDocument();
+  expect(discoverUrls.some((u) => u.searchParams.get('genres') === '16' && u.searchParams.get('mode') === 'familia')).toBe(true);
+});
+
+test('cabeçalho tem um cumprimento como título e o hero a etiqueta "Sugestão para hoje"', async () => {
+  await enter();
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  expect(within(hero).getByText('Sugestão para hoje')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)$/ })).toBeInTheDocument();
+});
+
+test('trocar para Casal pelo cabeçalho refaz com mode=casal', async () => {
+  byGenre['10749'] = { results: [card({ id: 9, title: 'Antes do Amanhecer' })] };
+  await enter();
+  await screen.findByRole('region', { name: 'Animação' });
+  fireEvent.click(screen.getByRole('button', { name: /Trocar perfil/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
+  expect(await screen.findByRole('region', { name: 'Romance' })).toBeInTheDocument();
+  expect(discoverUrls.at(-1)?.searchParams.get('mode')).toBe('casal');
+});
+
+test('hero mostra um filme dos mais bem avaliados; sem backdrop usa o pôster', async () => {
+  byGenre[''] = { results: [card({ id: 2, title: 'Paddington 2', backdropPath: null, posterPath: '/pp.jpg' })] };
+  await enter();
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await waitFor(() => expect(within(hero).getByRole('heading', { name: 'Paddington 2' })).toBeInTheDocument());
+  expect(within(hero).getByRole('button', { name: /Mais informações/ })).toBeInTheDocument();
+  expect(hero.getAttribute('style')).toContain('w342/pp.jpg');
+});
+
+test('fileira com erro some; as outras aparecem', async () => {
+  byGenre['16'] = { status: 502 };
+  byGenre['10751'] = { results: [card({ id: 5, title: 'Paddington' })] };
+  await enter();
+  expect(await screen.findByRole('region', { name: 'Família' })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Animação' })).not.toBeInTheDocument());
+});
+
+test('tudo vazio: mensagem e 🎲 desabilitado', async () => {
+  byGenre = {};
+  await enter();
+  expect(await screen.findByText(/Nenhum filme com esses filtros/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Outra sugestão/ })).toBeDisabled();
+});
+
+test('"Ver mais" pede page=2 só daquela fileira', async () => {
+  byGenre['16'] = { results: ANIM, nextPage: 2 };
+  await enter();
+  const anim = await screen.findByRole('region', { name: 'Animação' });
+  const before = discoverUrls.length;
+  fireEvent.click(within(anim).getByRole('button', { name: 'Ver mais' }));
+  await waitFor(() => expect(discoverUrls.length).toBe(before + 1));
+  expect(discoverUrls.at(-1)?.searchParams.get('genres')).toBe('16');
+  expect(discoverUrls.at(-1)?.searchParams.get('page')).toBe('2');
+});
+
+test('desligar "Só os nossos" recarrega com soNossos=0 e mostra 🏠', async () => {
+  await enter();
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  await within(top).findByRole('button', { name: /Divertida Mente 2/ });
+  expect(within(row('Os mais bem avaliados')).queryByText('🏠')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Só os nossos/ }));
+  await waitFor(() => expect(discoverUrls.at(-1)?.searchParams.get('soNossos')).toBe('0'));
+  await waitFor(() => expect(within(row('Os mais bem avaliados')).getAllByText('🏠')).toHaveLength(1));
+});
+
+test('🎲 troca o destaque e "Mais informações" abre os detalhes', async () => {
+  await enter();
+  await screen.findByRole('region', { name: 'Animação' });
+  fireEvent.click(screen.getByRole('button', { name: /Outra sugestão/ }));
+  const hero = screen.getByRole('region', { name: 'Destaque' });
+  fireEvent.click(within(hero).getByRole('button', { name: /Mais informações/ }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+});
+
+test('rodapé com créditos', async () => {
+  await enter();
+  expect(screen.getByRole('contentinfo')).toHaveTextContent('Dados: TMDB · Disponibilidade: JustWatch');
+});
+
+test('"Ver mais" que responde depois de trocar filtro não contamina a tela nova', async () => {
+  let release!: (r: Response) => void;
+  byGenre['16'] = { results: ANIM, nextPage: 2 };
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    if (url.searchParams.get('page') === '2') return new Promise<Response>((res) => { release = res; });
+    return base(input, init);
+  }) as typeof fetch;
+  await enter();
+  const anim = await screen.findByRole('region', { name: 'Animação' });
+  fireEvent.click(within(anim).getByRole('button', { name: 'Ver mais' }));
+  await waitFor(() => expect(release).toBeDefined());
+  byGenre = {}; // depois de trocar o filtro, nada mais tem filmes
+  fireEvent.click(screen.getByRole('button', { name: /Só os nossos/ }));
+  await screen.findByText(/Nenhum filme com esses filtros/);
+  release(Response.json({ results: [card({ id: 77, title: 'Filme Velho' })], nextPage: null }));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.getByRole('button', { name: /Outra sugestão/ })).toBeDisabled();
+  expect(screen.queryByText('Filme Velho')).not.toBeInTheDocument();
+});
+
+// ---------- Favoritos ----------
+const AMELIE = card({ id: 20, title: 'Amélie', year: 2001, isHouse: false, providers: { flatrate: [], rent: [], buy: [] } });
+const nav = () => screen.getByRole('navigation', { name: 'Navegação' });
+const goFav = async () => {
+  fireEvent.click(within(nav()).getByRole('button', { name: 'Favoritos' }));
+};
+
+test('barra inferior só depois do perfil; Favoritos esconde filtros e mostra o título do perfil', async () => {
+  render(<App />);
+  expect(screen.queryByRole('navigation', { name: 'Navegação' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
+  expect(within(nav()).getByRole('button', { name: 'Descobrir' })).toHaveAttribute('aria-current', 'page');
+  await goFav();
+  expect(within(nav()).getByRole('button', { name: 'Favoritos' })).toHaveAttribute('aria-current', 'page');
+  expect(await screen.findByRole('heading', { name: 'Os que nos marcaram' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Só os nossos/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Filtros/ })).not.toBeInTheDocument();
+});
+
+test('Família mostra "Para rever"; voltar a Descobrir não recarrega o catálogo', async () => {
+  await enter();
+  await screen.findByRole('region', { name: 'Animação' });
+  await waitFor(() => expect(discoverUrls.length).toBeGreaterThan(0));
+  await new Promise((r) => setTimeout(r, 30));
+  const n = discoverUrls.length;
+  await goFav();
+  expect(await screen.findByRole('heading', { name: 'Para rever' })).toBeInTheDocument();
+  fireEvent.click(within(nav()).getByRole('button', { name: 'Descobrir' }));
+  expect(screen.getByRole('button', { name: /Só os nossos/ })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Animação' })).toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 30));
+  expect(discoverUrls.length).toBe(n);
+});
+
+test('lista com pôsteres, contagem plural/singular e onde assistir', async () => {
+  favs = [card({ id: 1, title: 'Divertida Mente 2' }), card({ id: 2, title: 'Paddington 2', providers: { flatrate: [], rent: [], buy: [] } })];
+  await enter('Casal');
+  await goFav();
+  const grid = await screen.findByRole('list', { name: 'Favoritos' });
+  expect(await within(grid).findByRole('button', { name: /Divertida Mente 2/ })).toBeInTheDocument();
+  expect(within(grid).getByRole('button', { name: /Paddington 2/ })).toBeInTheDocument();
+  expect(screen.getByText('2 filmes · Casal')).toBeInTheDocument();
+  expect(within(grid).getByText('Na Netflix')).toBeInTheDocument();
+  expect(within(grid).getByText('Fora dos streamings')).toBeInTheDocument();
+});
+
+test('um filme: "1 filme · Casal"', async () => {
+  favs = [card({})];
+  await enter('Casal');
+  await goFav();
+  expect(await screen.findByText('1 filme · Casal')).toBeInTheDocument();
+});
+
+test('lista vazia mostra o texto da spec', async () => {
+  await enter();
+  await goFav();
+  expect(await screen.findByText('Nenhum filme guardado ainda. Busque pelo nome ou toque em ♡ nos detalhes de um filme.')).toBeInTheDocument();
+});
+
+test('writable:false mostra aviso e desativa o coração dos detalhes', async () => {
+  writable = false;
+  favs = [card({})];
+  await enter('Casal');
+  await goFav();
+  expect(await screen.findByText('Favoritos só para ver: o código da casa não está configurado no servidor.')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: /Divertida Mente 2/ }));
+  expect(await screen.findByRole('button', { name: /Nos favoritos/ })).toBeDisabled();
+});
+
+test('detalhes: botão de favorito por perfil; sem código abre o painel, salvar grava e aparece nos Favoritos', async () => {
+  await enter('Casal');
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
+  const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
+  fireEvent.click(within(sheet).getByRole('button', { name: '♡ Guardar nos favoritos do Casal' }));
+  const dlg = await screen.findByRole('dialog', { name: 'Código da casa' });
+  fireEvent.change(within(dlg).getByLabelText('Código da casa'), { target: { value: 'segredo' } });
+  fireEvent.click(within(dlg).getByRole('button', { name: 'Salvar' }));
+  expect(await screen.findByRole('button', { name: '♥ Nos favoritos' })).toBeInTheDocument();
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0]).toMatchObject({ method: 'PUT', code: 'segredo' });
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+  await goFav();
+  expect(await screen.findByText('1 filme · Casal')).toBeInTheDocument();
+});
+
+test('detalhes na Família dizem "da Família"', async () => {
+  await enter();
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
+  expect(await screen.findByRole('button', { name: '♡ Guardar nos favoritos da Família' })).toBeInTheDocument();
+});
+
+test('busca: 400 ms depois, /api/search; resultados substituem a grade; guardar; limpar volta', async () => {
+  localStorage.setItem('catalogo-filmes:house-code', 'segredo');
+  searchResults = { ame: [AMELIE] };
+  favs = [card({})];
+  await enter('Casal');
+  await goFav();
+  await screen.findByRole('list', { name: 'Favoritos' });
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ame' } });
+  expect(searchUrls).toHaveLength(0);
+  await waitFor(() => expect(searchUrls).toHaveLength(1), { timeout: 2000 });
+  expect(searchUrls[0].searchParams.get('q')).toBe('ame');
+  expect(await screen.findByText('Amélie')).toBeInTheDocument();
+  expect(screen.queryByRole('list', { name: 'Favoritos' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar Amélie' }));
+  expect(await screen.findByRole('button', { name: 'Remover Amélie' })).toBeInTheDocument();
+  await waitFor(() => expect(writes.some((w) => w.method === 'PUT')).toBe(true));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+  expect(await screen.findByRole('list', { name: 'Favoritos' })).toBeInTheDocument();
+  expect(screen.getByText('2 filmes · Casal')).toBeInTheDocument();
+});
+
+test('busca fora de ordem: resposta antiga é descartada', async () => {
+  const pending: Record<string, (r: Response) => void> = {};
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    if (url.pathname === '/api/search') {
+      return new Promise<Response>((res) => { pending[url.searchParams.get('q')!] = res; });
+    }
+    return base(input, init);
+  }) as typeof fetch;
+  await enter('Casal');
+  await goFav();
+  const box = await screen.findByRole('searchbox');
+  fireEvent.change(box, { target: { value: 'am' } });
+  await waitFor(() => expect(pending.am).toBeDefined(), { timeout: 2000 });
+  fireEvent.change(box, { target: { value: 'amelie' } });
+  await waitFor(() => expect(pending.amelie).toBeDefined(), { timeout: 2000 });
+  pending.amelie(Response.json({ results: [AMELIE] }));
+  expect(await screen.findByText('Amélie')).toBeInTheDocument();
+  pending.am(Response.json({ results: [card({ id: 30, title: 'Amadeus' })] }));
+  await new Promise((r) => setTimeout(r, 30));
+  expect(screen.queryByText('Amadeus')).not.toBeInTheDocument();
+  expect(screen.getByText('Amélie')).toBeInTheDocument();
+});
+
+test('configurações: código salvo pode ser esquecido', async () => {
+  localStorage.setItem('catalogo-filmes:house-code', 'segredo');
+  await enter();
+  fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
+  const dlg = await screen.findByRole('dialog', { name: 'Configurações' });
+  expect(within(dlg).getByText('Código salvo neste aparelho')).toBeInTheDocument();
+  fireEvent.click(within(dlg).getByRole('button', { name: 'Esquecer código' }));
+  expect(within(dlg).getByText('Nenhum código salvo')).toBeInTheDocument();
+  expect(localStorage.getItem('catalogo-filmes:house-code')).toBeNull();
+});
+
+test('trocar de perfil volta para Descobrir', async () => {
+  await enter();
+  await goFav();
+  fireEvent.click(screen.getByRole('button', { name: /Trocar perfil/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
+  expect(within(nav()).getByRole('button', { name: 'Descobrir' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('button', { name: /Só os nossos/ })).toBeInTheDocument();
+});
+
+test('painel do código (StrictMode): foco no campo, Tab/Shift+Tab presos, Escape fecha e devolve o foco', async () => {
+  render(<StrictMode><App /></StrictMode>);
+  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
+  const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
+  const heartBtn = within(sheet).getByRole('button', { name: /Guardar nos favoritos/ });
+  heartBtn.focus();
+  fireEvent.click(heartBtn);
+  const dlg = await screen.findByRole('dialog', { name: 'Código da casa' });
+  const field = within(dlg).getByLabelText('Código da casa');
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: 'x' } });
+  const close = within(dlg).getByRole('button', { name: 'Fechar' });
+  const save = within(dlg).getByRole('button', { name: 'Salvar' });
+  save.focus();
+  fireEvent.keyDown(save, { key: 'Tab' });
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+  expect(save).toHaveFocus();
+  fireEvent.keyDown(save, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Código da casa' })).not.toBeInTheDocument());
+  expect(writes).toHaveLength(0);
+  expect(heartBtn).toHaveFocus();
+});
+
+test('trocar de tela antes de 400 ms cancela a busca pendente', async () => {
+  await enter('Casal');
+  await goFav();
+  fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'ame' } });
+  expect(await screen.findByText('Buscando…')).toBeInTheDocument();
+  fireEvent.click(within(nav()).getByRole('button', { name: 'Descobrir' }));
+  await new Promise((r) => setTimeout(r, 700));
+  expect(searchUrls).toHaveLength(0);
+});
+
+test('falha ao gravar pelos detalhes: coração volta e o aviso aparece com a folha aberta', async () => {
+  saveHouseCode('segredo');
+  writeStatus = 500;
+  await enter('Casal');
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
+  const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
+  fireEvent.click(within(sheet).getByRole('button', { name: '♡ Guardar nos favoritos do Casal' }));
+  expect(await screen.findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: '♡ Guardar nos favoritos do Casal' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Dispensar' }));
+  expect(screen.queryByText('Não deu para salvar. Tente de novo.')).not.toBeInTheDocument();
+});
+
+test('favorito stale nos detalhes não mostra a nota 0.0', async () => {
+  favs = [card({ voteAverage: 0, id: 9, title: 'Antigo' })];
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const res = await base(input, init);
+    if (new URL(String(input), 'http://localhost').pathname === '/api/favorites' && (init?.method ?? 'GET') === 'GET') {
+      const body = await res.json();
+      return Response.json({ ...body, results: body.results.map((r: object) => ({ ...r, stale: true })) });
+    }
+    return res;
+  }) as typeof fetch;
+  await enter('Casal');
+  await goFav();
+  fireEvent.click(await screen.findByRole('button', { name: 'Antigo' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Antigo' });
+  expect(within(sheet).queryByText(/★/)).not.toBeInTheDocument();
+});

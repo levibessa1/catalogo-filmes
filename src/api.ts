@@ -1,0 +1,67 @@
+import { filtersToQuery } from '../shared/filters';
+import type { DiscoverResponse, FavoritesResponse, Filters, Meta, MovieDetail, SearchResponse } from '../shared/types';
+
+/** `status` é null quando não há conexão. */
+export class ApiError extends Error {
+  constructor(message: string, public status: number | null = null) {
+    super(message);
+  }
+}
+
+async function get<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError('Sem conexão', null);
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(body.error ?? `Erro ${res.status}`, res.status);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** Só mode, house e ageLimit: o resto dos filtros não interessa aos favoritos. */
+function favoritesQuery(f: Filters): URLSearchParams {
+  const all = filtersToQuery(f);
+  return new URLSearchParams({ mode: all.get('mode')!, house: all.get('house')!, ageLimit: all.get('ageLimit')! });
+}
+
+export function fetchFavorites(f: Filters): Promise<FavoritesResponse> {
+  return get(`/api/favorites?${favoritesQuery(f)}`);
+}
+
+async function writeFavorite(method: 'PUT' | 'DELETE', f: Filters, id: number, code: string): Promise<void> {
+  await get<unknown>(`/api/favorites/${f.mode}/${id}?${favoritesQuery(f)}`, {
+    method,
+    headers: { 'X-House-Code': code },
+  });
+}
+
+export const addFavorite = (f: Filters, id: number, code: string) => writeFavorite('PUT', f, id, code);
+export const removeFavorite = (f: Filters, id: number, code: string) => writeFavorite('DELETE', f, id, code);
+
+export function searchMovies(f: Filters, q: string, signal?: AbortSignal): Promise<SearchResponse> {
+  const params = favoritesQuery(f);
+  params.set('q', q);
+  return get(`/api/search?${params}`, { signal });
+}
+
+export function fetchDiscover(f: Filters, page: number): Promise<DiscoverResponse> {
+  const q = filtersToQuery(f);
+  q.set('page', String(page));
+  return get(`/api/discover?${q}`);
+}
+
+export function fetchMovie(id: number, houseIds: number[]): Promise<MovieDetail> {
+  return get(`/api/movie/${id}?house=${houseIds.join(',')}`);
+}
+
+export function fetchMeta(): Promise<Meta> {
+  return get('/api/meta');
+}
+
+export const img = (path: string | null, size: 'w92' | 'w342' | 'w500' | 'w780' | 'w1280') =>
+  path ? `https://image.tmdb.org/t/p/${size}${path}` : null;
