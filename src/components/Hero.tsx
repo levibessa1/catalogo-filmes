@@ -18,7 +18,8 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled }: Prop
       <div className="hero-body">
         {movie ? (
           <>
-            <h1 className="hero-title">{movie.title}</h1>
+            <span className="hero-label">Sugestão para hoje</span>
+            <h2 className="hero-title">{movie.title}</h2>
             <div className="hero-meta">
               <span className="score">★ {movie.voteAverage.toFixed(1)}</span>
               {movie.year && <span>{movie.year}</span>}
@@ -35,7 +36,7 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled }: Prop
             <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>
           )}
           <button type="button" className="btn-secondary" disabled={!movie} onClick={() => movie && onOpen(movie)}>ⓘ Mais informações</button>
-          <button type="button" className="btn-secondary" disabled={shuffleDisabled} onClick={onShuffle}>🎲 Sorteia</button>
+          <button type="button" className="btn-secondary" disabled={shuffleDisabled} onClick={onShuffle}>🎲 Outra sugestão</button>
         </div>
       </div>
     </section>

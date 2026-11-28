@@ -66,13 +66,20 @@ const enter = async (profile: 'Família' | 'Casal' = 'Família') => {
 };
 const row = (title: string) => screen.getByRole('region', { name: title });
 
-test('abre em "Quem vai assistir?" e Família mostra as fileiras', async () => {
+test('abre em "Quem vai assistir hoje?" e Família mostra as fileiras', async () => {
   render(<App />);
-  expect(screen.getByText('Quem vai assistir?')).toBeInTheDocument();
+  expect(screen.getByText('Quem vai assistir hoje?')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Família' }));
   expect(await screen.findByRole('region', { name: 'Os mais bem avaliados' })).toBeInTheDocument();
   expect(await screen.findByRole('region', { name: 'Animação' })).toBeInTheDocument();
   expect(discoverUrls.some((u) => u.searchParams.get('genres') === '16' && u.searchParams.get('mode') === 'familia')).toBe(true);
+});
+
+test('cabeçalho tem um cumprimento como título e o hero a etiqueta "Sugestão para hoje"', async () => {
+  await enter();
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  expect(within(hero).getByText('Sugestão para hoje')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)$/ })).toBeInTheDocument();
 });
 
 test('trocar para Casal pelo cabeçalho refaz com mode=casal', async () => {
@@ -106,7 +113,7 @@ test('tudo vazio: mensagem e 🎲 desabilitado', async () => {
   byGenre = {};
   await enter();
   expect(await screen.findByText(/Nenhum filme com esses filtros/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Sorteia/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Outra sugestão/ })).toBeDisabled();
 });
 
 test('"Ver mais" pede page=2 só daquela fileira', async () => {
@@ -133,7 +140,7 @@ test('desligar "Só os nossos" recarrega com soNossos=0 e mostra 🏠', async ()
 test('🎲 troca o destaque e "Mais informações" abre os detalhes', async () => {
   await enter();
   await screen.findByRole('region', { name: 'Animação' });
-  fireEvent.click(screen.getByRole('button', { name: /Sorteia/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Outra sugestão/ }));
   const hero = screen.getByRole('region', { name: 'Destaque' });
   fireEvent.click(within(hero).getByRole('button', { name: /Mais informações/ }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -162,7 +169,7 @@ test('"Ver mais" que responde depois de trocar filtro não contamina a tela nova
   await screen.findByText(/Nenhum filme com esses filtros/);
   release(Response.json({ results: [card({ id: 77, title: 'Filme Velho' })], nextPage: null }));
   await new Promise((r) => setTimeout(r, 20));
-  expect(screen.getByRole('button', { name: /Sorteia/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Outra sugestão/ })).toBeDisabled();
   expect(screen.queryByText('Filme Velho')).not.toBeInTheDocument();
 });
 

@@ -48,7 +48,7 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
 
   return (
     <section className="favorites" aria-label="Favoritos">
-      <h1 className="fav-title">{casal ? 'Os que nos marcaram' : 'Para rever'}</h1>
+      <h2 className="fav-title">{casal ? 'Os que nos marcaram' : 'Para rever'}</h2>
       {!fav.loading && !fav.error && <p className="fav-count">{count === 1 ? '1 filme' : `${count} filmes`} · {profile}</p>}
       {!fav.writable && <p className="status">Favoritos só para ver: o código da casa não está configurado no servidor.</p>}
       {fav.notice && (

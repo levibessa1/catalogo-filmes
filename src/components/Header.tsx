@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Filters } from '../../shared/types';
+import { greeting } from '../greeting';
 
 interface Props {
   filters: Filters;
@@ -22,7 +23,7 @@ export function Header({ filters, onChange, onSwitchProfile, onOpenFilters, onOp
   return (
     <header className={`topbar${scrolled ? ' solid' : ''}`}>
       <div className="topbar-row">
-        <span className="brand">🍿 Filmes</span>
+        <h1 className="greeting">{greeting(new Date())}</h1>
         <div className="topbar-actions">
           <button type="button" className="profile-pill" aria-label={`Trocar perfil (${profile})`} onClick={onSwitchProfile}>
             {profile} ▾
