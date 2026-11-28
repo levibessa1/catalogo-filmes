@@ -131,14 +131,24 @@ test('"Ver mais" pede page=2 só daquela fileira', async () => {
   expect(discoverUrls.at(-1)?.searchParams.get('page')).toBe('2');
 });
 
-test('desligar "Só os nossos" recarrega com soNossos=0 e mostra 🏠', async () => {
+test('desligar "Só os nossos" recarrega com soNossos=0 e mostra o selo Temos', async () => {
   await enter();
   const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
   await within(top).findByRole('button', { name: /Divertida Mente 2/ });
-  expect(within(row('Os mais bem avaliados')).queryByText('🏠')).not.toBeInTheDocument();
+  expect(within(row('Os mais bem avaliados')).queryByRole('img', { name: 'Temos' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Só os nossos/ }));
   await waitFor(() => expect(discoverUrls.at(-1)?.searchParams.get('soNossos')).toBe('0'));
-  await waitFor(() => expect(within(row('Os mais bem avaliados')).getAllByText('🏠')).toHaveLength(1));
+  await waitFor(() => expect(within(row('Os mais bem avaliados')).getAllByRole('img', { name: 'Temos' })).toHaveLength(1));
+});
+
+test('pôster com nota 8,0 ou mais tem moldura premium; nota com vírgula', async () => {
+  byGenre[''] = { results: [card({ id: 7, title: 'O Poderoso Chefão', voteAverage: 8.7 }), card({ id: 8, title: 'Duna', voteAverage: 7.9 })] };
+  await enter();
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  const chefao = await within(top).findByRole('button', { name: /O Poderoso Chefão/ });
+  expect(chefao).toHaveClass('premium');
+  expect(within(chefao).getByText('★ 8,7')).toBeInTheDocument();
+  expect(within(top).getByRole('button', { name: /Duna/ })).not.toHaveClass('premium');
 });
 
 test('🎲 troca o destaque e "Mais informações" abre os detalhes', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Filters } from '../../shared/types';
 import { greeting } from '../greeting';
+import { IconChevronDown, IconSettings } from './Icons';
 
 interface Props {
   filters: Filters;
@@ -26,9 +27,9 @@ export function Header({ filters, onChange, onSwitchProfile, onOpenFilters, onOp
         <h1 className="greeting">{greeting(new Date())}</h1>
         <div className="topbar-actions">
           <button type="button" className="profile-pill" aria-label={`Trocar perfil (${profile})`} onClick={onSwitchProfile}>
-            {profile} ▾
+            {profile} <IconChevronDown />
           </button>
-          <button type="button" className="icon-btn" aria-label="Configurações" onClick={onOpenSettings}>⚙️</button>
+          <button type="button" className="icon-btn" aria-label="Configurações" onClick={onOpenSettings}><IconSettings /></button>
         </div>
       </div>
       {showFilters && <div className="subnav">
@@ -36,7 +37,7 @@ export function Header({ filters, onChange, onSwitchProfile, onOpenFilters, onOp
           onClick={() => onChange({ ...filters, soNossos: !filters.soNossos })}>
           {filters.soNossos ? '✓ ' : ''}Só os nossos
         </button>
-        <button type="button" className="pill" onClick={onOpenFilters}>Filtros ▾</button>
+        <button type="button" className="pill" onClick={onOpenFilters}>Filtros <IconChevronDown /></button>
       </div>}
     </header>
   );

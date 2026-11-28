@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Filters, MovieCard } from '../../shared/types';
 import { img, searchMovies } from '../api';
-import { whereToWatch } from '../format';
+import { isPremium, whereToWatch } from '../format';
 import type { FavoritesState } from '../useFavorites';
 
 interface Props { filters: Filters; fav: FavoritesState; onOpen: (c: MovieCard) => void }
@@ -51,7 +51,7 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
       <h2 className="fav-title">{casal ? 'Os que nos marcaram' : 'Para rever'}</h2>
       {!fav.loading && !fav.error && <p className="fav-count">{count === 1 ? '1 filme' : `${count} filmes`} · {profile}</p>}
       {!fav.writable && <p className="status">Favoritos só para ver: o código da casa não está configurado no servidor.</p>}
-      <input type="search" className="search-box" placeholder="🔍 Adicionar um filme pelo nome…" aria-label="Buscar filme pelo nome"
+      <input type="search" className="search-box" placeholder="Adicionar um filme pelo nome…" aria-label="Buscar filme pelo nome"
         value={query} onChange={(e) => setQuery(e.target.value)} />
 
       {searching ? (
@@ -63,7 +63,7 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
             <ul className="fav-grid" aria-label="Resultados da busca">
               {results.map((c) => (
                 <li key={c.id} className="fav-item">
-                  <button type="button" className="fav-poster" aria-label={`Detalhes de ${c.title}`} onClick={() => onOpen(c)}>
+                  <button type="button" className={`fav-poster${isPremium(c.voteAverage) ? ' premium' : ''}`} aria-label={`Detalhes de ${c.title}`} onClick={() => onOpen(c)}>
                     {c.posterPath ? <img src={img(c.posterPath, 'w342')!} alt="" loading="lazy" /> : <span className="poster-fallback">{c.title}</span>}
                   </button>
                   <div className="fav-caption">
@@ -89,7 +89,7 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
             <ul className="fav-grid" aria-label="Favoritos">
               {fav.items.map((c) => (
                 <li key={c.id} className="fav-item">
-                  <button type="button" className="fav-poster" aria-label={c.title} onClick={() => onOpen(c)}>
+                  <button type="button" className={`fav-poster${isPremium(c.voteAverage) ? ' premium' : ''}`} aria-label={c.title} onClick={() => onOpen(c)}>
                     {c.posterPath ? <img src={img(c.posterPath, 'w342')!} alt="" loading="lazy" /> : <span className="poster-fallback">{c.title}</span>}
                   </button>
                   <div className="fav-caption">

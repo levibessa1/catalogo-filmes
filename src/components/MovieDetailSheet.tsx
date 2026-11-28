@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { MovieCard, MovieDetail } from '../../shared/types';
 import { fetchMovie, img } from '../api';
-import { formatRating, formatRuntime } from '../format';
+import { formatRating, formatRuntime, formatScore } from '../format';
+import { IconPlay } from './Icons';
 import { Providers } from './Providers';
 
 interface Props {
@@ -32,7 +33,7 @@ export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
         {backdrop && <div className="detail-hero" style={{ backgroundImage: `url(${backdrop})` }} />}
         <h2>{m.title}{m.year ? ` (${m.year})` : ''}</h2>
         <div className="meta">
-          {showScore && <span>★ {m.voteAverage.toFixed(1)}</span>}
+          {showScore && <span>★ {formatScore(m.voteAverage)}</span>}
           {formatRuntime(m.runtime) && <span>{formatRuntime(m.runtime)}</span>}
           {formatRating(m.rating) && <span className="age">{formatRating(m.rating)}</span>}
         </div>
@@ -40,7 +41,7 @@ export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
         {detail ? <p>{detail.overview || 'Sem sinopse.'}</p> : failed ? <p>Não deu para carregar os detalhes.</p> : <p>Carregando…</p>}
         <Providers card={m} />
         <div className="links">
-          {detail?.trailerUrl && <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>}
+          {detail?.trailerUrl && <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer"><IconPlay /> Trailer</a>}
           <button type="button" className="btn-fav" aria-pressed={favorite.active} disabled={favorite.disabled} onClick={favorite.onToggle}>
             {favorite.label}
           </button>

@@ -1,6 +1,7 @@
 import type { MovieCard, MovieDetail } from '../../shared/types';
 import { img } from '../api';
-import { formatRating, formatRuntime } from '../format';
+import { formatRating, formatRuntime, formatScore } from '../format';
+import { IconInfo, IconPlay, IconShuffle } from './Icons';
 
 interface Props {
   movie: MovieCard | null;
@@ -21,7 +22,7 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled }: Prop
             <span className="hero-label">Sugestão para hoje</span>
             <h2 className="hero-title">{movie.title}</h2>
             <div className="hero-meta">
-              <span className="score">★ {movie.voteAverage.toFixed(1)}</span>
+              <span className="score">★ {formatScore(movie.voteAverage)}</span>
               {movie.year && <span>{movie.year}</span>}
               {formatRuntime(movie.runtime) && <span>{formatRuntime(movie.runtime)}</span>}
               {formatRating(movie.rating) && <span className="age">{formatRating(movie.rating)}</span>}
@@ -33,10 +34,10 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled }: Prop
         )}
         <div className="hero-actions">
           {detail?.trailerUrl && (
-            <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>
+            <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer"><IconPlay /> Trailer</a>
           )}
-          <button type="button" className="btn-secondary" disabled={!movie} onClick={() => movie && onOpen(movie)}>ⓘ Mais informações</button>
-          <button type="button" className="btn-secondary" disabled={shuffleDisabled} onClick={onShuffle}>🎲 Outra sugestão</button>
+          <button type="button" className="btn-secondary" disabled={!movie} onClick={() => movie && onOpen(movie)}><IconInfo /> Mais informações</button>
+          <button type="button" className="btn-secondary" disabled={shuffleDisabled} onClick={onShuffle}><IconShuffle /> Outra sugestão</button>
         </div>
       </div>
     </section>
