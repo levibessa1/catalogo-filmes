@@ -36,3 +36,8 @@ test('save + load ida e volta', () => {
   saveSettings(f);
   expect(loadSettings()).toEqual(f);
 });
+
+test('idade da Família é sempre 10, mesmo com 12 salvo no aparelho', () => {
+  localStorage.setItem(KEY, JSON.stringify({ mode: 'familia', familyAgeLimit: '12' }));
+  expect(loadSettings().familyAgeLimit).toBe('10');
+});

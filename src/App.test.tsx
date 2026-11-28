@@ -491,3 +491,24 @@ test('trocar de gênero com a página rolada leva o conteúdo para baixo da barr
   fireEvent.click(within(bar).getByRole('button', { name: 'Tudo' }));
   await waitFor(() => expect(spy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }));
 });
+
+test('Família pede ageLimit=10 mesmo com 12 salvo', async () => {
+  localStorage.setItem('catalogo-filmes:settings', JSON.stringify({ familyAgeLimit: '12' }));
+  await enter('Família');
+  await screen.findByRole('region', { name: 'Animação' });
+  expect(discoverUrls.every((u) => u.searchParams.get('ageLimit') === '10')).toBe(true);
+});
+
+test('Configurações não oferecem mais a idade da Família', async () => {
+  await enter();
+  fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
+  expect(screen.queryByLabelText(/Idade máxima/)).not.toBeInTheDocument();
+});
+
+test('nota 7,95 aparece 7,9 sem moldura', async () => {
+  byGenre[''] = { results: [card({ id: 31, title: 'Quase', voteAverage: 7.95 })] };
+  await enter();
+  const b = await within(await screen.findByRole('region', { name: 'Os mais bem avaliados' })).findByRole('button', { name: /Quase/ });
+  expect(b).not.toHaveClass('premium');
+  expect(within(b).getByText('★ 7,9')).toBeInTheDocument();
+});

@@ -7,10 +7,7 @@ describe('genresFor', () => {
       ['Ação', 'Aventura', 'Animação', 'Comédia', 'Drama', 'Fantasia', 'Ficção científica', 'Romance', 'Suspense', 'Terror', 'Documentário']));
   it('casal: IDs do TMDB', () =>
     expect(genresFor('casal').map((g) => g.id)).toEqual([28, 12, 16, 35, 18, 14, 878, 10749, 53, 27, 99]));
-  it('família: sem Terror e com Família depois de Animação', () => {
-    const names = genresFor('familia').map((g) => g.name);
-    expect(names).not.toContain('Terror');
-    expect(names.slice(2, 4)).toEqual(['Animação', 'Família']);
-    expect(genresFor('familia').find((g) => g.name === 'Família')?.id).toBe(10751);
-  });
+  it('família: só os gêneros infantis, na ordem', () =>
+    expect(genresFor('familia').map((g) => [g.id, g.name])).toEqual([
+      [28, 'Ação'], [12, 'Aventura'], [16, 'Animação'], [10751, 'Família'], [14, 'Fantasia'], [878, 'Ficção científica']]));
 });

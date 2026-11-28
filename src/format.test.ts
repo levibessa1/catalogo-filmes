@@ -26,10 +26,12 @@ describe('whereToWatch', () => {
 });
 
 describe('formatScore e isPremium', () => {
-  it('formatScore usa vírgula', () => { expect(formatScore(8.4)).toBe('8,4'); expect(formatScore(7)).toBe('7,0'); });
-  it('isPremium a partir de 8,0', () => {
+  it('formatScore corta a segunda casa', () => {
+    expect(formatScore(7.95)).toBe('7,9'); expect(formatScore(8)).toBe('8,0');
+    expect(formatScore(8.4)).toBe('8,4'); expect(formatScore(7.3)).toBe('7,3'); expect(formatScore(6.999)).toBe('6,9');
+  });
+  it('isPremium só com nota crua >= 8', () => {
     expect(isPremium(8)).toBe(true); expect(isPremium(8.7)).toBe(true);
-    expect(isPremium(7.9)).toBe(false); expect(isPremium(7.95)).toBe(true); // aparece "8,0" → tem moldura
-    expect(isPremium(7.94)).toBe(false);
+    expect(isPremium(7.95)).toBe(false); expect(isPremium(7.999)).toBe(false);
   });
 });

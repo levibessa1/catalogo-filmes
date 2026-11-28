@@ -5,6 +5,9 @@ export const HOUSE_PROVIDER_IDS: number[] = [8, 1796, 119, 2100];
 
 export const BR_SCALE: BrRating[] = ['L', '10', '12', '14', '16', '18'];
 
+/** Idade máxima fixa do perfil Família. */
+export const FAMILY_AGE_LIMIT: BrRating = '10';
+
 export const PAGE_SIZE = 20;
 export const MAX_DISCOVER_PAGES = 5;
 
@@ -17,7 +20,7 @@ export const DEFAULT_FILTERS: Filters = {
   genreIds: [],
   minRating: 6.5,
   minVotes: 500,
-  familyAgeLimit: '12',
+  familyAgeLimit: FAMILY_AGE_LIMIT,
 };
 
 /** Nota mínima (escala de 10) para a moldura dourada "premium" do pôster. */

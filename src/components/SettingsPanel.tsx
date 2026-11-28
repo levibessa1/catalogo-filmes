@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { BR_SCALE, DEFAULT_FILTERS } from '../../shared/config';
-import type { BrRating, Filters, Meta } from '../../shared/types';
+import { DEFAULT_FILTERS } from '../../shared/config';
+import type { Filters, Meta } from '../../shared/types';
 import { formatScore } from '../format';
 import { clearHouseCode, loadHouseCode } from '../houseCode';
 
@@ -31,13 +31,6 @@ export function SettingsPanel({ filters, meta, onChange, onClose }: Props) {
             ))}
           </div>
         ) : <p>Carregando serviços…</p>}
-
-        <label className="field">
-          Idade máxima no modo Família
-          <select value={filters.familyAgeLimit} onChange={(e) => set({ familyAgeLimit: e.target.value as BrRating })}>
-            {BR_SCALE.map((r) => <option key={r} value={r}>{r === 'L' ? 'Livre' : `${r} anos`}</option>)}
-          </select>
-        </label>
 
         <label className="field">
           Nota mínima: {formatScore(filters.minRating)}

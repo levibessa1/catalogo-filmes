@@ -1,7 +1,7 @@
 import { rowsFor } from './rows';
 
 test('fileiras da Família', () => {
-  expect(rowsFor('familia').map((r) => r.genreId)).toEqual([null, 16, 10751, 12, 35, 14]);
+  expect(rowsFor('familia').map((r) => r.genreId)).toEqual([null, 16, 10751, 12, 14]);
 });
 
 test('fileiras do Casal', () => {

@@ -1,4 +1,4 @@
-import { DEFAULT_FILTERS } from '../shared/config';
+import { DEFAULT_FILTERS, FAMILY_AGE_LIMIT } from '../shared/config';
 import { filtersToQuery, parseFilters } from '../shared/filters';
 import type { Filters } from '../shared/types';
 
@@ -12,7 +12,7 @@ export function loadSettings(): Filters {
     const merged = { ...DEFAULT_FILTERS, ...JSON.parse(raw) } as Filters;
     // Reaproveita a validação do servidor fazendo ida e volta pela query.
     const parsed = parseFilters(filtersToQuery(merged));
-    return parsed.ok ? parsed.filters : DEFAULT_FILTERS;
+    return parsed.ok ? { ...parsed.filters, familyAgeLimit: FAMILY_AGE_LIMIT } : DEFAULT_FILTERS;
   } catch {
     return DEFAULT_FILTERS;
   }
