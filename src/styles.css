@@ -111,18 +111,18 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
     linear-gradient(180deg, #f3e7cf, #e6d5b4);
   border: 3px solid #12050a;
   box-shadow: 0 0 0 1px var(--filete-forte), inset 0 1px 6px rgba(80, 40, 10, .18), 0 0 16px rgba(243, 231, 207, .1); }
-.app[data-perfil='casal'] .marquee blockquote { margin: 0; font-family: 'Stint Ultra Condensed', 'Arial Narrow', sans-serif;
-  font-size: 1.12rem; line-height: 1.12; letter-spacing: .06em; text-transform: uppercase; text-wrap: balance; }
-/* Telas estreitas: a frase mais longa (Scorsese) continua em 2 linhas com folga. */
-@media (max-width: 359px) { .app[data-perfil='casal'] .marquee blockquote { font-size: clamp(1rem, 5.2vw, 1.12rem); } }
-.app[data-perfil='casal'] .marquee figcaption { margin-top: 2px; font-family: 'Stint Ultra Condensed', 'Arial Narrow', sans-serif;
-  font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #6a1322; opacity: .8; }
+.app[data-perfil='casal'] .marquee blockquote { margin: 0; font-family: 'Oswald', 'Arial Narrow', sans-serif; font-weight: 500;
+  font-size: clamp(.8rem, 4.5vw, 1.15rem); line-height: 1.15; letter-spacing: .01em; text-transform: uppercase; text-wrap: balance; }
+/* Celular: o tamanho acompanha a largura e o quadro cede um pouco de margem, para a frase mais longa (Scorsese) caber em 2 linhas. */
+@media (max-width: 479px) { .app[data-perfil='casal'] .marquee { padding-inline: 8px; } }
+.app[data-perfil='casal'] .marquee figcaption { margin-top: 2px; font-family: 'Oswald', 'Arial Narrow', sans-serif; font-weight: 500;
+  font-size: .85rem; letter-spacing: .12em; text-transform: uppercase; color: #6a1322; opacity: .8; }
 .app[data-perfil='casal'] .marquee figcaption::before { content: '— '; }
 @media (min-width: 900px) {
   .app[data-perfil='casal'] .topbar-row { display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; gap: 16px; }
   .app[data-perfil='casal'] .topbar-filters { grid-column: 1; grid-row: 1; }
   .app[data-perfil='casal'] .marquee { grid-column: 2; grid-row: 1; order: 0; }
-  .app[data-perfil='casal'] .marquee blockquote { font-size: 1.2rem; }
+  .app[data-perfil='casal'] .marquee blockquote { font-size: 1.35rem; }
   .app[data-perfil='casal'] .topbar-actions { grid-column: 3; grid-row: 1; justify-self: end; }
 }
 
@@ -398,6 +398,25 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .app[data-perfil='casal'] .hero.sala .hero-label { font-size: .7rem; }
 .app[data-perfil='casal'] .hero.sala :is(.hero-label, .hero-meta, .hero-overview) { transition: opacity 1.2s ease-out; }
 .app[data-perfil='casal'] .hero.sala:has(.tela[data-state='aquecendo']) :is(.hero-label, .hero-meta, .hero-overview) { opacity: 0; transition: none; }
+
+/* ---------- Setas do destaque: brancas, translúcidas e discretas (não competem com o filme) ---------- */
+.hero-arrow { position: absolute; z-index: 3; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  display: grid; place-items: center; color: rgba(255, 255, 255, .6); -webkit-tap-highlight-color: transparent; }
+.hero-arrow::before { content: ''; position: absolute; width: 32px; height: 32px; border-radius: 50%; background: rgba(8, 2, 4, .22); }
+.hero-arrow svg { position: relative; width: 20px; height: 20px; stroke-width: 1.5; filter: drop-shadow(0 1px 2px rgba(8, 2, 4, .5)); }
+.hero-arrow:hover, .hero-arrow:focus-visible { color: rgba(255, 255, 255, .95); }
+.hero-arrow:hover::before, .hero-arrow:focus-visible::before { background: rgba(8, 2, 4, .5); }
+.hero-arrow:focus-visible { outline: 2px solid var(--latao); outline-offset: -2px; border-radius: 50%; }
+/* Família: por dentro das cortinas, no alto do palco, acima do texto. */
+.app[data-perfil='familia'] .hero-arrow { top: 15%; margin-top: -22px; }
+.app[data-perfil='familia'] .hero-arrow.prev { left: calc(min(7%, 32px) + 7px + 4px); }
+.app[data-perfil='familia'] .hero-arrow.next { right: calc(min(7%, 32px) + 7px + 4px); }
+/* Casal: sobre as laterais do telão, no meio da altura dele. */
+.app[data-perfil='casal'] .hero.sala { --pad-x: clamp(14px, 3vw, 40px); --pad-y: clamp(18px, 3vw, 32px);
+  --tela-w: min(100% - 2 * var(--pad-x), 960px, 46vh * 2.39); }
+.app[data-perfil='casal'] .hero-arrow { top: calc(var(--pad-y) + var(--tela-w) / 2.39 / 2 - 22px); }
+.app[data-perfil='casal'] .hero-arrow.prev { left: calc(50% - var(--tela-w) / 2 + 6px); }
+.app[data-perfil='casal'] .hero-arrow.next { right: calc(50% - var(--tela-w) / 2 + 6px); }
 
 /* Telão moderno: largo (2,39:1), moldura preta fina, reflexo quente embaixo. */
 /* No computador o telão para em ~46% da altura da janela, para a sala caber na primeira tela. */
