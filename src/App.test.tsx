@@ -699,12 +699,69 @@ test('lista do ano vazia: destaque usa os mais bem avaliados', async () => {
   await enter('Família');
   const hero = await screen.findByRole('region', { name: 'Destaque' });
   await within(hero).findByRole('heading', { name: /Divertida Mente 2|Paddington 2/ });
+  // 2 filmes no "top": as setas provam que a lista do destaque é a fileira, não allMovies[0].
+  expect(within(hero).getByRole('button', { name: 'Próximo destaque' })).toBeInTheDocument();
 });
 test('lista do ano com erro: destaque usa os mais bem avaliados', async () => {
   recentStatus = 502;
   await enter('Família');
   const hero = await screen.findByRole('region', { name: 'Destaque' });
   await within(hero).findByRole('heading', { name: /Divertida Mente 2|Paddington 2/ });
+  expect(within(hero).getByRole('button', { name: 'Próximo destaque' })).toBeInTheDocument();
+});
+test('lista do ano que não responde: após 4 s o destaque cai nos mais bem avaliados', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const base = globalThis.fetch;
+    globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.searchParams.get('recent') !== '1') return base(input, init);
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+    }) as typeof fetch;
+    await enter('Família');
+    const hero = await screen.findByRole('region', { name: 'Destaque' });
+    expect(within(hero).queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100); });
+    await within(hero).findByRole('heading', { name: /Divertida Mente 2|Paddington 2/ });
+    expect(within(hero).getByRole('button', { name: 'Próximo destaque' })).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test('"Outra sugestão" fica desabilitado até a lista do destaque chegar', async () => {
+  let release!: (r: Response) => void;
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    if (url.searchParams.get('recent') !== '1') return base(input, init);
+    return new Promise<Response>((res) => { release = res; });
+  }) as typeof fetch;
+  await enter('Família');
+  await screen.findByRole('region', { name: 'Animação' });
+  expect(screen.getByRole('button', { name: /Outra sugestão/ })).toBeDisabled();
+  await act(async () => { release(Response.json({ results: [card({ id: 51, title: 'Ano Um' }), card({ id: 52, title: 'Ano Dois' })], nextPage: null })); });
+  await waitFor(() => expect(screen.getByRole('button', { name: /Outra sugestão/ })).toBeEnabled());
+});
+test('filtros do destaque mais rígidos que as fileiras: com filme no destaque não aparece "Nenhum filme"', async () => {
+  recentList = [card({ id: 51, title: 'Ano Um' }), card({ id: 52, title: 'Ano Dois' })];
+  byGenre = {};
+  await enter('Família');
+  await screen.findByRole('heading', { name: /Ano Um|Ano Dois/ });
+  await new Promise((r) => setTimeout(r, 30));
+  expect(screen.queryByText(/Nenhum filme com esses filtros/)).not.toBeInTheDocument();
+});
+test('anuncia "Destaque i de n" para leitores de tela ao navegar', async () => {
+  recentList = [card({ id: 51, title: 'Ano Um' }), card({ id: 52, title: 'Ano Dois' })];
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  await enter('Casal');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await within(hero).findByRole('heading', { name: 'Ano Um' }).catch(() => undefined);
+  const live = hero.querySelector('[aria-live="polite"]')!;
+  await waitFor(() => expect(live).toHaveTextContent('Destaque 1 de 2: Ano Um'));
+  fireEvent.click(within(hero).getByRole('button', { name: 'Próximo destaque' }));
+  await waitFor(() => expect(live).toHaveTextContent('Destaque 2 de 2: Ano Dois'));
 });
 test('com 1 filme não há setas', async () => {
   recentList = [card({ id: 51, title: 'Ano Um' })];

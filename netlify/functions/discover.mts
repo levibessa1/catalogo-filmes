@@ -10,6 +10,7 @@ type DiscoverPage = { total_pages: number; results: { id: number }[] };
 
 /** Limita detalhes simultâneos para não estourar o limite de chamadas do TMDB. */
 const DETAIL_CONCURRENCY = 8;
+const RECENT_MAX_PAGES = 2;
 
 export default async (req: Request): Promise<Response> => {
   const q = new URL(req.url).searchParams;
@@ -29,12 +30,15 @@ export default async (req: Request): Promise<Response> => {
   }
   const recent = recentRaw === '1' ? recentRange(new Date()) : undefined;
 
+  // O destaque só precisa de um punhado de filmes: varre menos páginas.
+  const maxPages = recent ? RECENT_MAX_PAGES : MAX_DISCOVER_PAGES;
+
   try {
     const results: MovieCard[] = [];
     let page = start;
     let nextPage: number | null = null;
 
-    for (let scanned = 0; scanned < MAX_DISCOVER_PAGES; scanned++, page++) {
+    for (let scanned = 0; scanned < maxPages; scanned++, page++) {
       const disc = await tmdbGet<DiscoverPage>('/discover/movie', buildDiscoverParams(f, page, { recent }));
       // Um filme com erro (removido, 429...) é pulado; só o discover derruba a página.
       const settled = await settleWithLimit(disc.results, DETAIL_CONCURRENCY, (r) =>

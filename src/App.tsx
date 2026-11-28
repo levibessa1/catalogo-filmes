@@ -118,11 +118,14 @@ export default function App() {
   // Hero sem "Os mais bem avaliados" (ex.: fileira vazia): usa o primeiro filme disponível.
   const heroMovie = hero ?? (heroListReady ? allMovies[0] : null) ?? null;
 
+  const heroPos = heroList.findIndex((m) => m.id === heroMovie?.id);
+
   const stepHero = (delta: number) => {
     const n = heroList.length;
     if (n < 2) return;
     const i = heroList.findIndex((m) => m.id === heroMovie?.id);
-    setHero(heroList[(i + delta + n) % n]);
+    // Destaque fora da lista: "próximo" vai ao primeiro, "anterior" ao último.
+    setHero(heroList[i < 0 ? (delta > 0 ? 0 : n - 1) : (i + delta + n) % n]);
   };
 
   useEffect(() => {
@@ -137,7 +140,7 @@ export default function App() {
   const genre = genres.find((g) => g.id === genreId) ?? null;
 
   const allSettled = rows.every((r) => r.key in loaded);
-  const empty = allSettled && allMovies.length === 0;
+  const empty = allSettled && allMovies.length === 0 && heroList.length === 0;
 
   if (!profileChosen) return <ProfileGate onChoose={chooseProfile} />;
 
@@ -160,10 +163,11 @@ export default function App() {
         detail={heroDetail && heroDetail.id === heroMovie?.id ? heroDetail : null}
         onOpen={setOpen}
         onShuffle={() => setHero(pickRandom(heroList.length ? heroList : allMovies))}
-        shuffleDisabled={allMovies.length === 0 && heroList.length === 0}
+        shuffleDisabled={!heroListReady || (allMovies.length === 0 && heroList.length === 0)}
         onPrev={() => stepHero(-1)}
         onNext={() => stepHero(1)}
         canNavigate={heroList.length >= 2}
+        position={heroPos >= 0 && heroList.length >= 2 ? { index: heroPos, total: heroList.length } : null}
         variant={filters.mode === 'casal' ? 'sala' : 'palco'}
         empty={empty}
       />

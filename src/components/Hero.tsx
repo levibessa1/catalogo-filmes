@@ -14,13 +14,15 @@ interface Props {
   onNext: () => void;
   /** Há 2 ou mais filmes na lista do destaque. */
   canNavigate: boolean;
+  /** Posição do destaque na lista (0-based), para anunciar a leitores de tela. */
+  position?: { index: number; total: number } | null;
   /** 'palco' (Família): imagem de fundo com cortinas. 'sala' (Casal): telão, facho e poltronas. */
   variant: 'palco' | 'sala';
   /** Todas as fileiras chegaram e não há filme nenhum: nada a esperar. */
   empty: boolean;
 }
 
-export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, onPrev, onNext, canNavigate, variant, empty }: Props) {
+export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, onPrev, onNext, canNavigate, position, variant, empty }: Props) {
   const meta = movie && (
     <div className="hero-meta">
       <span className="score">★ {formatScore(movie.voteAverage)}</span>
@@ -47,12 +49,19 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, onPrev
     </>
   );
 
+  const live = (
+    <p className="sr-only" aria-live="polite">
+      {movie && position ? `Destaque ${position.index + 1} de ${position.total}: ${movie.title}` : ''}
+    </p>
+  );
+
   if (variant === 'sala') {
     const src = movie ? img(movie.backdropPath, 'w1280') ?? img(movie.posterPath, 'w780') : null;
     return (
       <section className="hero sala" aria-label="Destaque">
         <Screen src={src} title={movie?.title} loading={!movie && !empty} />
         {arrows}
+        {live}
         <div className="hero-body">
           {movie && <span className="hero-label">Sugestão para hoje</span>}
           {meta}
@@ -69,6 +78,7 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, onPrev
     <section className="hero" aria-label="Destaque" style={bg ? { backgroundImage: `url(${bg})` } : undefined}>
       <div className="hero-shade" />
       {arrows}
+      {live}
       <div className="hero-body">
         {movie ? (
           <>

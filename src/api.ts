@@ -55,12 +55,25 @@ export function fetchDiscover(f: Filters, page: number): Promise<DiscoverRespons
   return get(`/api/discover?${q}`);
 }
 
+const HERO_DEADLINE_MS = 4000;
+
+/** `get` com prazo: passado o tempo, aborta (AbortError chega a quem chamou). */
+async function getWithDeadline<T>(url: string, ms: number): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await get<T>(url, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Lista do destaque: os mais bem avaliados dos últimos 12 meses. */
 export function fetchHeroList(f: Filters): Promise<DiscoverResponse> {
   const q = filtersToQuery(f);
   q.set('page', '1');
   q.set('recent', '1');
-  return get(`/api/discover?${q}`);
+  return getWithDeadline(`/api/discover?${q}`, HERO_DEADLINE_MS);
 }
 
 export function fetchMovie(id: number, houseIds: number[]): Promise<MovieDetail> {

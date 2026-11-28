@@ -137,3 +137,11 @@ test('recent inválido → 400', async () => {
   mockTmdb({}, {});
   expect((await handler(req('recent=talvez'))).status).toBe(400);
 });
+
+test('recent=1 varre no máximo 2 páginas do discover', async () => {
+  const pages = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, { ids: [100 + i], total_pages: 10 }]));
+  const calls = mockTmdb(pages, {});
+  const body = await (await handler(req('recent=1'))).json();
+  expect(discoverCalls(calls)).toHaveLength(2);
+  expect(body.nextPage).toBe(3);
+});
