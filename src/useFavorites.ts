@@ -24,7 +24,7 @@ const SAVE_ERROR = 'Não deu para salvar. Tente de novo.';
 function noticeFor(status: number | null): string {
   if (status === 422) return 'Esse filme passa do limite de idade da Família.';
   if (status === 409) return 'Limite de 200 favoritos';
-  if (status === 503) return 'Favoritos indisponíveis no momento.';
+  if (status === 503) return 'Favoritos só para ver: o código da casa não está configurado no servidor.';
   return SAVE_ERROR;
 }
 

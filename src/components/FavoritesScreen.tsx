@@ -51,11 +51,6 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
       <h2 className="fav-title">{casal ? 'Os que nos marcaram' : 'Para rever'}</h2>
       {!fav.loading && !fav.error && <p className="fav-count">{count === 1 ? '1 filme' : `${count} filmes`} · {profile}</p>}
       {!fav.writable && <p className="status">Favoritos só para ver: o código da casa não está configurado no servidor.</p>}
-      {fav.notice && (
-        <p className="status notice" role="status">
-          {fav.notice} <button type="button" className="link-btn" onClick={fav.dismissNotice}>Dispensar</button>
-        </p>
-      )}
       <input type="search" className="search-box" placeholder="🔍 Adicionar um filme pelo nome…" aria-label="Buscar filme pelo nome"
         value={query} onChange={(e) => setQuery(e.target.value)} />
 

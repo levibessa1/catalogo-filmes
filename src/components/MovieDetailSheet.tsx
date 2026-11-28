@@ -22,6 +22,8 @@ export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
   }, [card.id, houseIds]);
 
   const m = detail ?? card;
+  // Favorito stale chega com nota 0 (cópia guardada, sem TMDB): melhor omitir que mostrar "0.0".
+  const showScore = m.voteAverage > 0 && !(!detail && (card as { stale?: boolean }).stale);
   const backdrop = img(m.backdropPath, 'w780') ?? img(m.posterPath, 'w500');
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -30,7 +32,7 @@ export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
         {backdrop && <div className="detail-hero" style={{ backgroundImage: `url(${backdrop})` }} />}
         <h2>{m.title}{m.year ? ` (${m.year})` : ''}</h2>
         <div className="meta">
-          <span>★ {m.voteAverage.toFixed(1)}</span>
+          {showScore && <span>★ {m.voteAverage.toFixed(1)}</span>}
           {formatRuntime(m.runtime) && <span>{formatRuntime(m.runtime)}</span>}
           {formatRating(m.rating) && <span className="age">{formatRating(m.rating)}</span>}
         </div>
@@ -38,17 +40,13 @@ export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
         {detail ? <p>{detail.overview || 'Sem sinopse.'}</p> : failed ? <p>Não deu para carregar os detalhes.</p> : <p>Carregando…</p>}
         <Providers card={m} />
         <div className="links">
+          {detail?.trailerUrl && <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>}
           <button type="button" className="btn-fav" aria-pressed={favorite.active} disabled={favorite.disabled} onClick={favorite.onToggle}>
             {favorite.label}
           </button>
+          {detail?.justWatchUrl && <a href={detail.justWatchUrl} target="_blank" rel="noreferrer">Onde assistir</a>}
+          {detail && <a href={detail.tmdbUrl} target="_blank" rel="noreferrer">Ver no TMDB</a>}
         </div>
-        {detail && (
-          <div className="links">
-            {detail.trailerUrl && <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>}
-            {detail.justWatchUrl && <a href={detail.justWatchUrl} target="_blank" rel="noreferrer">Onde assistir</a>}
-            <a href={detail.tmdbUrl} target="_blank" rel="noreferrer">Ver no TMDB</a>
-          </div>
-        )}
       </div>
     </div>
   );

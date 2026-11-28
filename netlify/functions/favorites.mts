@@ -12,12 +12,24 @@ const MODES: Mode[] = ['familia', 'casal'];
 const DETAIL_CONCURRENCY = 8;
 const DEFAULT_BUDGET_MS = 6000;
 
+/** Falha do Blobs (rede/auth/5xx): 502 próprio, distinto dos erros do TMDB. */
+class StoreError extends Error {}
+async function viaStore<T>(op: () => Promise<T>): Promise<T> {
+  try {
+    return await op();
+  } catch (e) {
+    console.error('Falha no store de favoritos', e);
+    throw new StoreError('store');
+  }
+}
+const handleError = (e: unknown) => (e instanceof StoreError ? fail('Falha ao acessar os favoritos', 502) : errorResponse(e));
+
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 /** Exige o código da casa; devolve a resposta de erro, ou null se estiver tudo certo. */
 function guardHouseCode(req: Request): Response | null {
   const check = checkHouseCode(req);
-  if (check === 'missing') return fail('Servidor sem código da casa: configure HOUSE_CODE', 503);
+  if (check === 'missing') return fail('Favoritos desativados: configure HOUSE_CODE', 503);
   if (check === 'wrong') return fail('Código da casa inválido', 401);
   return null;
 }
@@ -36,9 +48,9 @@ async function putFavorite(req: Request, mode: Mode, id: number): Promise<Respon
     if (!allowedForMode(card.rating, parsed.filters)) {
       return fail('Filme sem classificação ou acima do limite de idade da Família', 422);
     }
-    const store = getFavoritesStore();
-    const existing = await store.get(mode, id);
-    if (!existing && (await store.list(mode)).length >= MAX_FAVORITES) {
+    const store = await viaStore(async () => getFavoritesStore());
+    const existing = await viaStore(() => store.get(mode, id));
+    if (!existing && (await viaStore(() => store.count(mode))) >= MAX_FAVORITES) {
       return fail(`Limite de ${MAX_FAVORITES} favoritos`, 409);
     }
     const rec: FavoriteRecord = {
@@ -50,19 +62,19 @@ async function putFavorite(req: Request, mode: Mode, id: number): Promise<Respon
       rating: card.rating,
       addedAt: existing?.addedAt ?? new Date().toISOString(),
     };
-    await store.put(mode, rec);
+    await viaStore(() => store.put(mode, rec));
     return Response.json({ ok: true });
   } catch (e) {
-    return errorResponse(e);
+    return handleError(e);
   }
 }
 
 async function deleteFavorite(mode: Mode, id: number): Promise<Response> {
   try {
-    await getFavoritesStore().remove(mode, id);
+    await viaStore(async () => getFavoritesStore().remove(mode, id));
     return Response.json({ ok: true });
   } catch (e) {
-    return errorResponse(e);
+    return handleError(e);
   }
 }
 
@@ -94,7 +106,7 @@ async function listFavorites(req: Request): Promise<Response> {
   const deadline = Date.now() + budget;
   const timers: ReturnType<typeof setTimeout>[] = [];
   try {
-    const records = (await getFavoritesStore().list(f.mode)).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    const records = (await viaStore(async () => getFavoritesStore().list(f.mode))).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
     const settled = await settleWithLimit(records, DETAIL_CONCURRENCY, async (r): Promise<FavoriteCard> => {
       const left = deadline - Date.now();
       if (left <= 0) return staleCard(r);
@@ -112,7 +124,7 @@ async function listFavorites(req: Request): Promise<Response> {
     const body: FavoritesResponse = { results, writable: houseCodeConfigured() };
     return Response.json(body);
   } catch (e) {
-    return errorResponse(e);
+    return handleError(e);
   } finally {
     timers.forEach(clearTimeout);
   }

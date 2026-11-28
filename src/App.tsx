@@ -130,6 +130,11 @@ export default function App() {
           }}
         />
       )}
+      {fav.notice && (
+        <p className="toast" role="status">
+          {fav.notice} <button type="button" className="link-btn" onClick={fav.dismissNotice}>Dispensar</button>
+        </p>
+      )}
       {fav.needsCode && <HouseCodeDialog wrong={fav.wrongCode} onSubmit={fav.submitCode} onCancel={fav.cancelCode} />}
       {panel === 'filters' && <FiltersPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}
       {panel === 'settings' && <SettingsPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}

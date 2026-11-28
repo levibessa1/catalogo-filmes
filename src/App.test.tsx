@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { saveHouseCode } from './houseCode';
 import type { MovieCard } from '../shared/types';
 import App from './App';
 
@@ -22,6 +23,7 @@ let favs: MovieCard[];
 let writable: boolean;
 let searchResults: Record<string, MovieCard[]>;
 let searchUrls: URL[];
+let writeStatus: number;
 let writes: { method: string; code: string | null; url: URL }[];
 
 beforeEach(() => {
@@ -32,6 +34,7 @@ beforeEach(() => {
   searchResults = {};
   searchUrls = [];
   writes = [];
+  writeStatus = 200;
   byGenre = { '': { results: TOP }, '16': { results: ANIM } };
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
@@ -42,6 +45,7 @@ beforeEach(() => {
       const method = init?.method ?? 'GET';
       if (method === 'GET') return Response.json({ results: favs.map((c) => ({ ...c, addedAt: '2026-01-01T00:00:00Z' })), writable });
       writes.push({ method, code: new Headers(init?.headers).get('X-House-Code'), url });
+      if (writeStatus !== 200) return Response.json({ error: 'x' }, { status: writeStatus });
       const id = Number(url.pathname.split('/').at(-1));
       if (method === 'PUT') favs = [...favs, ...[...Object.values(searchResults).flat(), ...TOP, ...ANIM].filter((c) => c.id === id)];
       else favs = favs.filter((c) => c.id !== id);
@@ -366,4 +370,36 @@ test('trocar de tela antes de 400 ms cancela a busca pendente', async () => {
   fireEvent.click(within(nav()).getByRole('button', { name: 'Descobrir' }));
   await new Promise((r) => setTimeout(r, 700));
   expect(searchUrls).toHaveLength(0);
+});
+
+test('falha ao gravar pelos detalhes: coração volta e o aviso aparece com a folha aberta', async () => {
+  saveHouseCode('segredo');
+  writeStatus = 500;
+  await enter('Casal');
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
+  const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
+  fireEvent.click(within(sheet).getByRole('button', { name: '♡ Guardar nos favoritos do Casal' }));
+  expect(await screen.findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: '♡ Guardar nos favoritos do Casal' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Dispensar' }));
+  expect(screen.queryByText('Não deu para salvar. Tente de novo.')).not.toBeInTheDocument();
+});
+
+test('favorito stale nos detalhes não mostra a nota 0.0', async () => {
+  favs = [card({ voteAverage: 0, id: 9, title: 'Antigo' })];
+  const base = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const res = await base(input, init);
+    if (new URL(String(input), 'http://localhost').pathname === '/api/favorites' && (init?.method ?? 'GET') === 'GET') {
+      const body = await res.json();
+      return Response.json({ ...body, results: body.results.map((r: object) => ({ ...r, stale: true })) });
+    }
+    return res;
+  }) as typeof fetch;
+  await enter('Casal');
+  await goFav();
+  fireEvent.click(await screen.findByRole('button', { name: 'Antigo' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Antigo' });
+  expect(within(sheet).queryByText(/★/)).not.toBeInTheDocument();
 });

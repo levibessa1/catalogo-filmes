@@ -57,7 +57,7 @@ describe('PUT /api/favorites/:mode/:id', () => {
     delete process.env.HOUSE_CODE;
     const res = await put('casal', '10');
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toContain('configure HOUSE_CODE');
+    expect((await res.json()).error).toBe('Favoritos desativados: configure HOUSE_CODE');
   });
 
   test('casal/10 com código → 200 e grava o registro', async () => {
@@ -138,6 +138,35 @@ describe('outros métodos', () => {
   test('GET e POST → 405', async () => {
     expect((await call('GET', 'casal', '10')).status).toBe(405);
     expect((await call('POST', 'casal', '10')).status).toBe(405);
+  });
+});
+
+describe('falhas do store (Blobs)', () => {
+  const broken = (over: Partial<FavoritesStore>): FavoritesStore => ({ ...memoryStore(), ...over });
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
+
+  test('GET: list rejeitando → 502 "Falha ao acessar os favoritos"', async () => {
+    setFavoritesStoreForTests(broken({ list: async () => { throw new Error('blobs fora'); } }));
+    const res = await favorites(
+      new Request('http://localhost/api/favorites?mode=casal'),
+      { params: {} } as never,
+    );
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Falha ao acessar os favoritos' });
+  });
+
+  test('PUT: store.get rejeitando → 502 de favoritos, não do TMDB', async () => {
+    setFavoritesStoreForTests(broken({ get: async () => { throw new Error('blobs fora'); } }));
+    const res = await put('casal', '10');
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Falha ao acessar os favoritos' });
+  });
+
+  test('DELETE: remove rejeitando → 502 de favoritos', async () => {
+    setFavoritesStoreForTests(broken({ remove: async () => { throw new Error('blobs fora'); } }));
+    const res = await del('casal', '10');
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Falha ao acessar os favoritos' });
   });
 });
 

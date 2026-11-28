@@ -14,6 +14,7 @@ export interface FavoriteRecord {
 
 export interface FavoritesStore {
   list(mode: Mode): Promise<FavoriteRecord[]>;
+  count(mode: Mode): Promise<number>;
   get(mode: Mode, id: number): Promise<FavoriteRecord | null>;
   put(mode: Mode, rec: FavoriteRecord): Promise<void>;
   remove(mode: Mode, id: number): Promise<void>;
@@ -36,6 +37,10 @@ function blobsStore(): FavoritesStore {
       if (failed) throw failed.reason;
       return settled.flatMap((s) => (s.status === 'fulfilled' && s.value ? [s.value] : []));
     },
+    async count(mode) {
+      const { blobs } = await store.list({ prefix: `${mode}/` });
+      return blobs.length;
+    },
     async get(mode, id) {
       return ((await store.get(key(mode, id), { type: 'json' })) as FavoriteRecord | null) ?? null;
     },
@@ -53,19 +58,18 @@ export function memoryStore(): FavoritesStore {
   const data = new Map<string, FavoriteRecord>();
   return {
     async list(mode) { return [...data.entries()].filter(([k]) => k.startsWith(`${mode}/`)).map(([, v]) => v); },
+    async count(mode) { return [...data.keys()].filter((k) => k.startsWith(`${mode}/`)).length; },
     async get(mode, id) { return data.get(key(mode, id)) ?? null; },
     async put(mode, rec) { data.set(key(mode, rec.id), rec); },
     async remove(mode, id) { data.delete(key(mode, id)); },
   };
 }
 
-let current: FavoritesStore | null = null;
 let injected: FavoritesStore | null = null;
 
-/** Cria o store de Blobs só no primeiro uso, nunca ao importar o módulo. */
+/** Cria o store de Blobs a cada chamada (o contexto do Netlify é por invocação), nunca ao importar o módulo. */
 export function getFavoritesStore(): FavoritesStore {
-  if (injected) return injected;
-  return (current ??= blobsStore());
+  return injected ?? blobsStore();
 }
 
 export function setFavoritesStoreForTests(s: FavoritesStore | null): void {

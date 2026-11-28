@@ -203,6 +203,7 @@ test('503 desfaz e desliga writable; toggle então não faz nada', async () => {
   writeStatus = 503;
   act(() => result.current.toggle(movie(5)));
   await waitFor(() => expect(result.current.writable).toBe(false));
+  expect(result.current.notice).toBe('Favoritos só para ver: o código da casa não está configurado no servidor.');
   expect(result.current.items.map((i) => i.id)).toEqual([1]);
   const n = writes.length;
   act(() => result.current.toggle(movie(6)));

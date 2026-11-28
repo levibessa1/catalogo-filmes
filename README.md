@@ -46,11 +46,11 @@ curl -s -H "Authorization: Bearer $TMDB_TOKEN" \
 
 ## Favoritos da casa
 
-Os favoritos são compartilhados entre os aparelhos e guardados no Netlify Blobs, separados por perfil (Família e Casal). Para poder gravar, crie `HOUSE_CODE` no `.env` e nas variáveis do Netlify, com pelo menos 6 caracteres e nada óbvio. Sem ele, os favoritos ficam só para leitura.
+Os favoritos são compartilhados entre os aparelhos e guardados no Netlify Blobs, separados por perfil (Família e Casal). Para poder gravar, crie `HOUSE_CODE` no `.env` e nas variáveis do Netlify, com pelo menos 6 caracteres e nada óbvio. Sem ele, os favoritos ficam só para leitura. O código é enviado no cabeçalho `X-House-Code` (nunca na URL). Os deploy previews usam o mesmo store de favoritos da produção: o que for guardado ou apagado num preview vale também no site de verdade.
 
 ## Estrutura
 
 - `shared/`: regras puras (filtros, classificação indicativa BR→EUA, configuração)
-- `netlify/functions/`: `/api/discover`, `/api/movie/:id`, `/api/meta`
-- `netlify/lib/`: cliente do TMDB (com cache) e conversão dos filmes
+- `netlify/functions/`: `/api/discover`, `/api/movie/:id`, `/api/meta`, `/api/search`, `/api/favorites` (GET lista; PUT/DELETE em `/api/favorites/:mode/:id`)
+- `netlify/lib/`: cliente do TMDB (com cache) e conversão dos filmes; `favorites-store` (Netlify Blobs, um blob por favorito), `house-code` (confere o `HOUSE_CODE`) e `concurrency` (limita o paralelismo das chamadas ao TMDB)
 - `src/`: interface em React
