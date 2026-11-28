@@ -4,9 +4,14 @@ import { fetchMovie, img } from '../api';
 import { formatRating, formatRuntime } from '../format';
 import { Providers } from './Providers';
 
-interface Props { card: MovieCard; houseIds: number[]; onClose: () => void }
+interface Props {
+  card: MovieCard;
+  houseIds: number[];
+  onClose: () => void;
+  favorite: { active: boolean; disabled: boolean; label: string; onToggle: () => void };
+}
 
-export function MovieDetailSheet({ card, houseIds, onClose }: Props) {
+export function MovieDetailSheet({ card, houseIds, onClose, favorite }: Props) {
   const [detail, setDetail] = useState<MovieDetail | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -32,6 +37,11 @@ export function MovieDetailSheet({ card, houseIds, onClose }: Props) {
         {detail && detail.genres.length > 0 && <p className="genres">{detail.genres.join(' · ')}</p>}
         {detail ? <p>{detail.overview || 'Sem sinopse.'}</p> : failed ? <p>Não deu para carregar os detalhes.</p> : <p>Carregando…</p>}
         <Providers card={m} />
+        <div className="links">
+          <button type="button" className="btn-fav" aria-pressed={favorite.active} disabled={favorite.disabled} onClick={favorite.onToggle}>
+            {favorite.label}
+          </button>
+        </div>
         {detail && (
           <div className="links">
             {detail.trailerUrl && <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer">▶ Trailer</a>}

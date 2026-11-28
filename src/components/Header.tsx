@@ -7,9 +7,10 @@ interface Props {
   onSwitchProfile: () => void;
   onOpenFilters: () => void;
   onOpenSettings: () => void;
+  showFilters: boolean;
 }
 
-export function Header({ filters, onChange, onSwitchProfile, onOpenFilters, onOpenSettings }: Props) {
+export function Header({ filters, onChange, onSwitchProfile, onOpenFilters, onOpenSettings, showFilters }: Props) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -29,13 +30,13 @@ export function Header({ filters, onChange, onSwitchProfile, onOpenFilters, onOp
           <button type="button" className="icon-btn" aria-label="Configurações" onClick={onOpenSettings}>⚙️</button>
         </div>
       </div>
-      <div className="subnav">
+      {showFilters && <div className="subnav">
         <button type="button" className="pill" aria-pressed={filters.soNossos}
           onClick={() => onChange({ ...filters, soNossos: !filters.soNossos })}>
           {filters.soNossos ? '✓ ' : ''}Só os nossos
         </button>
         <button type="button" className="pill" onClick={onOpenFilters}>Filtros ▾</button>
-      </div>
+      </div>}
     </header>
   );
 }

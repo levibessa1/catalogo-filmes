@@ -134,3 +134,26 @@ a { color: var(--text); }
 
 .footer { margin: 24px var(--gutter) 40px; color: #808080; font-size: .85rem; display: grid; gap: 4px; }
 .footer a { color: #b3b3b3; }
+
+/* ---------- Favoritos, barra inferior, código ---------- */
+.app { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+.bottom-nav { position: fixed; inset: auto 0 0; z-index: 30; display: flex; justify-content: space-around;
+  background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
+.bottom-nav-item { flex: 1; min-height: 56px; background: none; border: 0; color: var(--muted); font-weight: 600; }
+.bottom-nav-item[aria-current='page'] { color: var(--text); }
+.favorites { padding: 120px var(--gutter) 24px; }
+.fav-title { margin: 0 0 4px; }
+.fav-count { margin: 0 0 12px; color: var(--muted); }
+.search-box { width: 100%; min-height: 44px; padding: 0 14px; margin: 8px 0 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.fav-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px 12px; grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 600px) { .fav-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 1100px) { .fav-grid { grid-template-columns: repeat(6, 1fr); } }
+.fav-poster { display: block; width: 100%; padding: 0; border: 0; background: var(--surface-2); aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; }
+.fav-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fav-caption { display: grid; gap: 2px; margin-top: 6px; font-size: .9rem; }
+.fav-sub { color: var(--muted); font-size: .8rem; }
+.heart { justify-self: start; min-width: 40px; min-height: 40px; background: none; border: 0; font-size: 1.3rem; color: var(--accent); }
+.btn-fav { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 600; }
+.link-btn { background: none; border: 0; padding: 0; text-decoration: underline; color: inherit; }
+.code-error { color: var(--accent); }

@@ -3,9 +3,12 @@ import { filtersToQuery } from '../shared/filters';
 import { rowsFor } from '../shared/rows';
 import type { Filters, Meta, Mode, MovieCard, MovieDetail } from '../shared/types';
 import { fetchMeta, fetchMovie } from './api';
+import { BottomNav, type View } from './components/BottomNav';
+import { FavoritesScreen } from './components/FavoritesScreen';
 import { FiltersPanel } from './components/FiltersPanel';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { HouseCodeDialog } from './components/HouseCodeDialog';
 import { Hero } from './components/Hero';
 import { MovieDetailSheet } from './components/MovieDetailSheet';
 import { ProfileGate } from './components/ProfileGate';
@@ -13,6 +16,7 @@ import { Row } from './components/Row';
 import { SettingsPanel } from './components/SettingsPanel';
 import { pickRandom } from './random';
 import { loadSettings, saveSettings } from './settings';
+import { useFavorites } from './useFavorites';
 import './styles.css';
 
 const EAGER_ROWS = 3;
@@ -25,7 +29,10 @@ export default function App() {
   const [hero, setHero] = useState<MovieCard | null>(null);
   const [heroDetail, setHeroDetail] = useState<MovieDetail | null>(null);
   const [open, setOpen] = useState<MovieCard | null>(null);
+  const [view, setView] = useState<View>('descobrir');
   const [panel, setPanel] = useState<'filters' | 'settings' | null>(null);
+
+  const fav = useFavorites(filters);
 
   useEffect(() => { fetchMeta().then(setMeta).catch(() => setMeta(null)); }, []);
 
@@ -42,6 +49,7 @@ export default function App() {
   const chooseProfile = (mode: Mode) => {
     change({ ...filters, mode });
     setProfileChosen(true);
+    setView('descobrir');
     window.scrollTo?.(0, 0);
   };
 
@@ -81,7 +89,10 @@ export default function App() {
         onSwitchProfile={() => setProfileChosen(false)}
         onOpenFilters={() => setPanel('filters')}
         onOpenSettings={() => setPanel('settings')}
+        showFilters={view === 'descobrir'}
       />
+
+      <div hidden={view === 'favoritos'}>
 
       <Hero
         movie={heroMovie}
@@ -97,10 +108,29 @@ export default function App() {
           <Row key={def.key} def={def} filters={filters} eager={i < EAGER_ROWS} onLoaded={onLoaded} onOpen={setOpen} />
         ))}
       </main>
+      </div>
+
+      {view === 'favoritos' && <FavoritesScreen filters={filters} fav={fav} onOpen={setOpen} />}
 
       <Footer />
+      <BottomNav view={view} onChange={setView} />
 
-      {open && <MovieDetailSheet card={open} houseIds={filters.houseProviderIds} onClose={() => setOpen(null)} />}
+      {open && (
+        <MovieDetailSheet
+          card={open}
+          houseIds={filters.houseProviderIds}
+          onClose={() => setOpen(null)}
+          favorite={{
+            active: fav.isFavorite(open.id),
+            disabled: !fav.writable,
+            label: fav.isFavorite(open.id)
+              ? '♥ Nos favoritos'
+              : `♡ Guardar nos favoritos ${filters.mode === 'casal' ? 'do Casal' : 'da Família'}`,
+            onToggle: () => fav.toggle(open),
+          }}
+        />
+      )}
+      {fav.needsCode && <HouseCodeDialog wrong={fav.wrongCode} onSubmit={fav.submitCode} onCancel={fav.cancelCode} />}
       {panel === 'filters' && <FiltersPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}
       {panel === 'settings' && <SettingsPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}
     </div>
