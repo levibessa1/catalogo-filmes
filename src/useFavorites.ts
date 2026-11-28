@@ -44,6 +44,10 @@ export function useFavorites(filters: Filters): FavoritesState {
   writableRef.current = writable;
   const loadId = useRef(0);
   const pending = useRef<MovieCard | null>(null);
+  const inFlight = useRef(new Map<number, { op: 'add' | 'remove'; card: FavoriteCard }>());
+  const profileKey = `${filters.mode}|${filters.familyAgeLimit}|${filters.houseProviderIds.join(',')}`;
+  const profileKeyRef = useRef(profileKey);
+  profileKeyRef.current = profileKey;
 
   const setBoth = (next: FavoriteCard[]) => {
     itemsRef.current = next;
@@ -61,8 +65,15 @@ export function useFavorites(filters: Filters): FavoritesState {
     fetchFavorites(filtersRef.current).then(
       (res) => {
         if (id !== loadId.current) return;
-        itemsRef.current = res.results;
-        setItems(res.results);
+        // Reaplica as gravações em andamento sobre a lista recém-carregada.
+        let next = res.results;
+        inFlight.current.forEach(({ op, card }, cid) => {
+          const rest = next.filter((i) => i.id !== cid);
+          next = op === 'add' ? [card, ...rest] : rest;
+        });
+        itemsRef.current = next;
+        setItems(next);
+        setWritable(res.writable);
         setLoading(false);
       },
       () => {
@@ -75,25 +86,33 @@ export function useFavorites(filters: Filters): FavoritesState {
 
   const houseKey = filters.houseProviderIds.join(',');
   useEffect(() => {
+    inFlight.current.clear();
     load(true);
     return () => { loadId.current++; };
   }, [filters.mode, filters.familyAgeLimit, houseKey, load]);
 
   const write = useCallback(async (card: MovieCard, code: string) => {
-    const before = itemsRef.current;
-    const adding = !before.some((i) => i.id === card.id);
     const f = filtersRef.current;
-    const id = loadId.current;
-    setBoth(adding
-      ? [{ ...card, addedAt: new Date().toISOString() }, ...before]
-      : before.filter((i) => i.id !== card.id));
+    const key = profileKeyRef.current;
+    const before = itemsRef.current;
+    const index = before.findIndex((i) => i.id === card.id);
+    const adding = index < 0;
+    const removed = adding ? null : before[index];
+    const added: FavoriteCard = { ...card, addedAt: new Date().toISOString() };
+    const entry = { op: adding ? 'add' : 'remove', card: adding ? added : removed! } as const;
+    inFlight.current.set(card.id, entry);
+    setBoth(adding ? [added, ...before] : before.filter((i) => i.id !== card.id));
     setNotice(null);
     try {
       await (adding ? addFavorite(f, card.id, code) : removeFavorite(f, card.id, code));
     } catch (e) {
       const status = e instanceof ApiError ? e.status : null;
-      // Se a lista mudou (perfil trocado) durante a gravação, não há o que desfazer.
-      if (id === loadId.current) setBoth(before);
+      // Desfaz só este filme; se o perfil mudou durante a gravação, a lista já é outra.
+      if (key === profileKeyRef.current) {
+        const cur = itemsRef.current.filter((i) => i.id !== card.id);
+        if (adding) setBoth(cur);
+        else cur.splice(Math.min(index, cur.length), 0, removed!), setBoth(cur);
+      }
       if (status === 401) {
         clearHouseCode();
         pending.current = card;
@@ -103,11 +122,13 @@ export function useFavorites(filters: Filters): FavoritesState {
       }
       if (status === 503) setWritable(false);
       setNotice(noticeFor(status));
+    } finally {
+      if (inFlight.current.get(card.id) === entry) inFlight.current.delete(card.id);
     }
   }, []);
 
   const toggle = useCallback((card: MovieCard) => {
-    if (!writableRef.current) return;
+    if (!writableRef.current || inFlight.current.has(card.id)) return;
     const code = loadHouseCode();
     if (!code) {
       pending.current = card;

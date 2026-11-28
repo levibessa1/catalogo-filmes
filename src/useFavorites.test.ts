@@ -24,7 +24,7 @@ let getUrls: URL[];
 beforeEach(() => {
   localStorage.clear();
   writes = []; getUrls = []; writeStatus = 200;
-  lists = { familia: () => Response.json({ results: [fav(1)] }), casal: () => Response.json({ results: [fav(9)] }) };
+  lists = { familia: () => Response.json({ results: [fav(1)], writable: true }), casal: () => Response.json({ results: [fav(9)], writable: true }) };
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
     if (init?.method === 'PUT' || init?.method === 'DELETE') {
@@ -70,7 +70,7 @@ test('falha ao carregar define error', async () => {
 test('resposta atrasada de outro perfil é ignorada', async () => {
   let release!: () => void;
   const gate = new Promise<void>((r) => { release = r; });
-  lists.casal = async () => { await gate; return Response.json({ results: [fav(9)] }); };
+  lists.casal = async () => { await gate; return Response.json({ results: [fav(9)], writable: true }); };
   const hook = renderHook(({ f }) => useFavorites(f), { initialProps: { f: filters({ mode: 'casal' }) } });
   hook.rerender({ f: filters() });
   await waitFor(() => expect(hook.result.current.items.map((i) => i.id)).toEqual([1]));
@@ -146,6 +146,55 @@ test('422 e 409 mostram mensagens próprias', async () => {
   writeStatus = 409;
   act(() => result.current.toggle(movie(6)));
   await waitFor(() => expect(result.current.notice).toBe('Limite de 200 favoritos'));
+});
+
+test('writable false vindo do GET desativa o toggle', async () => {
+  saveHouseCode('x');
+  lists.familia = () => Response.json({ results: [fav(1)], writable: false });
+  const { result } = await setup();
+  expect(result.current.writable).toBe(false);
+  act(() => result.current.toggle(movie(5)));
+  expect(writes).toHaveLength(0);
+  expect(result.current.items.map((i) => i.id)).toEqual([1]);
+});
+
+test('gravações sobrepostas: falha de A não derruba B', async () => {
+  saveHouseCode('x');
+  const { result } = await setup();
+  const orig = globalThis.fetch;
+  let failA!: () => void;
+  const gateA = new Promise<void>((r) => { failA = r; });
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'PUT' && String(input).includes('/5?')) {
+      await gateA;
+      return Response.json({ error: 'x' }, { status: 500 });
+    }
+    return orig(input, init);
+  }) as typeof fetch;
+  act(() => result.current.toggle(movie(5)));
+  act(() => result.current.toggle(movie(6)));
+  await waitFor(() => expect(result.current.items.map((i) => i.id)).toEqual([6, 5, 1]));
+  await act(async () => { failA(); await gateA; });
+  await waitFor(() => expect(result.current.items.map((i) => i.id)).toEqual([6, 1]));
+});
+
+test('reload durante gravação mantém a mudança otimista; toggle em voo é ignorado', async () => {
+  saveHouseCode('x');
+  const { result } = await setup();
+  const orig = globalThis.fetch;
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === 'PUT') { await gate; return Response.json({ ok: true }); }
+    return orig(input, init);
+  }) as typeof fetch;
+  act(() => result.current.toggle(movie(5)));
+  act(() => result.current.toggle(movie(5)));
+  act(() => result.current.reload());
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.items.map((i) => i.id)).toEqual([5, 1]);
+  await act(async () => { release(); await gate; });
+  expect(result.current.items.map((i) => i.id)).toEqual([5, 1]);
 });
 
 test('503 desfaz e desliga writable; toggle então não faz nada', async () => {
