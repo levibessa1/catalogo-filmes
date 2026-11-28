@@ -108,7 +108,7 @@ export default function App() {
   if (!profileChosen) return <ProfileGate onChoose={chooseProfile} />;
 
   return (
-    <div className="app">
+    <div className="app" data-perfil={filters.mode}>
       <Header
         filters={filters}
         onChange={change}
@@ -128,7 +128,7 @@ export default function App() {
         shuffleDisabled={allMovies.length === 0}
       />
 
-      <GenreBar genres={genres} selected={genreId} onSelect={onSelectGenre} />
+      <GenreBar genres={genres} selected={genreId} onSelect={onSelectGenre} showIcons={filters.mode === 'familia'} />
 
       <div ref={contentRef} className="genre-content">
 

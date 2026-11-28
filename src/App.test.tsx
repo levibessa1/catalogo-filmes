@@ -512,3 +512,18 @@ test('nota 7,95 aparece 7,9 sem moldura', async () => {
   expect(b).not.toHaveClass('premium');
   expect(within(b).getByText('★ 7,9')).toBeInTheDocument();
 });
+
+test('Família: app marcado e gêneros com desenho; Casal sem', async () => {
+  const { container } = render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Família' }));
+  const bar = await screen.findByRole('navigation', { name: 'Gêneros' });
+  expect(container.querySelector('.app')).toHaveAttribute('data-perfil', 'familia');
+  const aventura = within(bar).getByRole('button', { name: 'Aventura' });
+  expect(aventura.querySelector('svg')).not.toBeNull();
+  expect(within(bar).getByRole('button', { name: 'Tudo' }).querySelector('svg')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Trocar perfil/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
+  const bar2 = await screen.findByRole('navigation', { name: 'Gêneros' });
+  expect(container.querySelector('.app')).toHaveAttribute('data-perfil', 'casal');
+  expect(within(bar2).getByRole('button', { name: 'Aventura' }).querySelector('svg')).toBeNull();
+});

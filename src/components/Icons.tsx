@@ -52,3 +52,30 @@ export const IconHeart = ({ filled }: { filled?: boolean }) => (
     <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10C19.5 15.4 12 20 12 20z" />
   </Svg>
 );
+export const IconBolt = () => (
+  <Svg>
+    <path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" />
+  </Svg>
+);
+export const IconMountain = () => (
+  <Svg>
+    <path d="M4 14l4-4 4 4 4-8 4 8M3 20h18" />
+  </Svg>
+);
+export const IconSmile = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M9 10h.01M15 10h.01M8.5 14.5c2 2 5 2 7 0" />
+  </Svg>
+);
+export const IconCastle = () => (
+  <Svg>
+    <path d="M5 20V9l3 2V6l4 3 4-3v5l3-2v11z" />
+  </Svg>
+);
+export const IconRocket = () => (
+  <Svg>
+    <path d="M12 3c3 2 5 6 5 10l-2 3H9l-2-3c0-4 2-8 5-10z" />
+    <path d="M10 20h4" />
+  </Svg>
+);
