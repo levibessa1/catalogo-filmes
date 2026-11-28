@@ -40,7 +40,9 @@ h1, h2, .row-title, .hero-title { font-family: 'Fraunces', Georgia, serif; font-
 .avatar { width: clamp(96px, 22vw, 150px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
   font-size: clamp(2.6rem, 8vw, 4.2rem); box-shadow: var(--shadow); transition: transform var(--ease), box-shadow var(--ease); }
 .profile:hover .avatar, .profile:focus-visible .avatar { transform: scale(1.05); box-shadow: 0 14px 36px rgba(217, 137, 91, .25); }
-.profile:hover, .profile:focus-visible { color: var(--text); outline: none; }
+.profile:hover, .profile:focus-visible { color: var(--text); }
+.profile:focus-visible { outline: none; }
+.profile:focus-visible .avatar { outline: 3px solid var(--accent); outline-offset: 4px; }
 .profile-name { font-size: 1.1rem; font-weight: 500; }
 
 /* ---------- Cabeçalho ---------- */
