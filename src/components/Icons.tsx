@@ -70,12 +70,16 @@ export const IconSmile = () => (
 );
 export const IconCastle = () => (
   <Svg>
-    <path d="M5 20V9l3 2V6l4 3 4-3v5l3-2v11z" />
+    <path d="M3 21V10h3.5v11M3 10V8M4.75 10V8M6.5 10V8" />
+    <path d="M8.5 21V6h7v12.5V21M8.5 6V3.5M12 6V3.5M15.5 6V3.5" />
+    <path d="M17.5 21V10H21v11M17.5 10V8M19.25 10V8M21 10V8" />
+    <path d="M10.5 21v-3.5a1.5 1.5 0 0 1 3 0V21M2 21h20" />
   </Svg>
 );
 export const IconRocket = () => (
   <Svg>
-    <path d="M12 3c3 2 5 6 5 10l-2 3H9l-2-3c0-4 2-8 5-10z" />
-    <path d="M10 20h4" />
+    <path d="M12 2c3 2.5 4 6 4 10v5H8v-5c0-4 1-7.5 4-10z" />
+    <circle cx="12" cy="10" r="1.7" />
+    <path d="M8 13l-3 4v2l3-1.5M16 13l3 4v2l-3-1.5M10.5 20c.5 1.5 1 2 1.5 2.5.5-.5 1-1 1.5-2.5" />
   </Svg>
 );

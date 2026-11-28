@@ -496,6 +496,7 @@ test('Família pede ageLimit=10 mesmo com 12 salvo', async () => {
   localStorage.setItem('catalogo-filmes:settings', JSON.stringify({ familyAgeLimit: '12' }));
   await enter('Família');
   await screen.findByRole('region', { name: 'Animação' });
+  expect(discoverUrls.length).toBeGreaterThan(0);
   expect(discoverUrls.every((u) => u.searchParams.get('ageLimit') === '10')).toBe(true);
 });
 

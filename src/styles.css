@@ -322,6 +322,8 @@ h1, h2, .row-title, .hero-title, .greeting { font-family: 'Marcellus', Georgia, 
   background: repeating-linear-gradient(90deg, #5a1220 0 6px, #7a1c2a 6px 12px); }
 .app[data-perfil='familia'] .hero-shade::before { left: 7px; border-radius: 9px 0 40px 9px; }
 .app[data-perfil='familia'] .hero-shade::after { right: 7px; border-radius: 0 9px 9px 40px; }
+/* O texto fica ao menos 14px para dentro da borda interna das cortinas. */
+.app[data-perfil='familia'] .hero-body { padding-inline: max(clamp(20px, 4vw, 40px), calc(min(7%, 32px) + 21px)); }
 
 /* Gêneros com desenhos, em pílulas macias. */
 .app[data-perfil='familia'] .genre-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 14px;
