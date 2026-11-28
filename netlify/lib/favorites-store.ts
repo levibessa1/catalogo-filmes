@@ -31,6 +31,9 @@ function blobsStore(): FavoritesStore {
       const settled = await settleWithLimit(blobs, READ_CONCURRENCY, (b) =>
         store.get(b.key, { type: 'json' }) as Promise<FavoriteRecord | null>,
       );
+      // Blob apagado entre o list e o get vem como null (pula); rejeição é falha real (rede/auth/5xx) e não pode virar lista parcial.
+      const failed = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
+      if (failed) throw failed.reason;
       return settled.flatMap((s) => (s.status === 'fulfilled' && s.value ? [s.value] : []));
     },
     async get(mode, id) {
