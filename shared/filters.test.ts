@@ -1,5 +1,5 @@
 import { DEFAULT_FILTERS } from './config';
-import { buildDiscoverParams, filtersToQuery, parseFilters } from './filters';
+import { buildDiscoverParams, filtersToQuery, parseFilters, recentRange } from './filters';
 import type { Filters } from './types';
 
 const f = (over: Partial<Filters> = {}): Filters => ({ ...DEFAULT_FILTERS, ...over });
@@ -77,4 +77,18 @@ describe('buildDiscoverParams', () => {
 test('house vazio volta para os serviços padrão da casa', () => {
   const r = parseFilters(new URLSearchParams('house='));
   expect(r.ok && r.filters.houseProviderIds).toEqual([8, 1796, 119, 2100]);
+});
+
+test('recentRange: últimos 365 dias em UTC', () =>
+  expect(recentRange(new Date('2026-11-28T12:00:00Z'))).toEqual({ from: '2025-11-28', to: '2026-11-28' }));
+test('buildDiscoverParams com recent usa as datas e no máximo 100 votos', () => {
+  const p = buildDiscoverParams({ ...DEFAULT_FILTERS, minVotes: 500 }, 1, { recent: { from: '2025-11-28', to: '2026-11-28' } });
+  expect(p.get('primary_release_date.gte')).toBe('2025-11-28');
+  expect(p.get('primary_release_date.lte')).toBe('2026-11-28');
+  expect(p.get('vote_count.gte')).toBe('100');
+});
+test('buildDiscoverParams sem recent não muda', () => {
+  const p = buildDiscoverParams(DEFAULT_FILTERS, 1);
+  expect(p.has('primary_release_date.gte')).toBe(false);
+  expect(p.get('vote_count.gte')).toBe(String(DEFAULT_FILTERS.minVotes));
 });

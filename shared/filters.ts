@@ -93,19 +93,37 @@ export function effectiveProviders(f: Filters): { providerIds: number[]; accessT
   return { providerIds: f.providerIds, accessTypes: f.accessTypes.length ? f.accessTypes : ACCESS_TYPES };
 }
 
-export function buildDiscoverParams(f: Filters, page: number): URLSearchParams {
+const RECENT_MAX_VOTES = 100;
+
+/** Últimos 365 dias, em datas UTC (AAAA-MM-DD). */
+export function recentRange(now: Date): { from: string; to: string } {
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const from = new Date(now);
+  from.setUTCDate(from.getUTCDate() - 365);
+  return { from: day(from), to: day(now) };
+}
+
+export function buildDiscoverParams(
+  f: Filters,
+  page: number,
+  opts?: { recent?: { from: string; to: string } },
+): URLSearchParams {
   const { providerIds, accessTypes } = effectiveProviders(f);
   const p = new URLSearchParams({
     watch_region: 'BR',
     language: 'pt-BR',
     sort_by: 'vote_average.desc',
     include_adult: 'false',
-    'vote_count.gte': String(f.minVotes),
+    'vote_count.gte': String(opts?.recent ? Math.min(f.minVotes, RECENT_MAX_VOTES) : f.minVotes),
     'vote_average.gte': String(f.minRating),
     with_watch_monetization_types: accessTypes.join('|'),
     page: String(page),
   });
   if (providerIds.length) p.set('with_watch_providers', providerIds.join('|'));
   if (f.genreIds.length) p.set('with_genres', f.genreIds.join(','));
+  if (opts?.recent) {
+    p.set('primary_release_date.gte', opts.recent.from);
+    p.set('primary_release_date.lte', opts.recent.to);
+  }
   return p;
 }

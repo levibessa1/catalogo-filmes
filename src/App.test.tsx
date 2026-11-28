@@ -20,6 +20,9 @@ const ANIM = [card({ id: 3, title: 'Wall-E' })];
 /** Respostas por gênero ('' = sem gênero). */
 let byGenre: Record<string, { status?: number; results?: MovieCard[]; nextPage?: number | null }>;
 let discoverUrls: URL[];
+let recentList: MovieCard[];
+let recentStatus: number;
+let recentUrls: URL[];
 let favs: MovieCard[];
 let writable: boolean;
 let searchResults: Record<string, MovieCard[]>;
@@ -30,6 +33,9 @@ let writes: { method: string; code: string | null; url: URL }[];
 beforeEach(() => {
   localStorage.clear();
   discoverUrls = [];
+  recentList = [];
+  recentStatus = 200;
+  recentUrls = [];
   favs = [];
   writable = true;
   searchResults = {};
@@ -57,6 +63,11 @@ beforeEach(() => {
       return Response.json({ results: searchResults[url.searchParams.get('q') ?? ''] ?? [] });
     }
     if (url.pathname.startsWith('/api/movie/')) return Response.json({ error: 'x' }, { status: 502 });
+    if (url.searchParams.get('recent') === '1') {
+      recentUrls.push(url);
+      if (recentStatus !== 200) return Response.json({ error: 'x' }, { status: recentStatus });
+      return Response.json({ results: recentList, nextPage: null });
+    }
     discoverUrls.push(url);
     const r = byGenre[url.searchParams.get('genres') ?? ''] ?? { results: [] };
     if (r.status) return Response.json({ error: 'x' }, { status: r.status });
@@ -668,4 +679,47 @@ test('Família continua com o destaque antigo, sem telão', async () => {
 test('película só na fileira dos mais bem avaliados', async () => {
   await enter('Casal');
   expect(await screen.findByRole('region', { name: 'Os mais bem avaliados' })).toHaveClass('pelicula');
+});
+
+test('destaque usa os do ano e as setas navegam em círculo', async () => {
+  recentList = [card({ id: 51, title: 'Ano Um' }), card({ id: 52, title: 'Ano Dois' })];
+  vi.spyOn(Math, 'random').mockReturnValue(0); // começa no primeiro
+  await enter('Casal');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await within(hero).findByRole('heading', { name: 'Ano Um' });
+  fireEvent.click(within(hero).getByRole('button', { name: 'Próximo destaque' }));
+  await within(hero).findByRole('heading', { name: 'Ano Dois' });
+  fireEvent.click(within(hero).getByRole('button', { name: 'Próximo destaque' }));
+  await within(hero).findByRole('heading', { name: 'Ano Um' });
+  fireEvent.click(within(hero).getByRole('button', { name: 'Destaque anterior' }));
+  await within(hero).findByRole('heading', { name: 'Ano Dois' });
+});
+test('lista do ano vazia: destaque usa os mais bem avaliados', async () => {
+  recentList = [];
+  await enter('Família');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await within(hero).findByRole('heading', { name: /Divertida Mente 2|Paddington 2/ });
+});
+test('lista do ano com erro: destaque usa os mais bem avaliados', async () => {
+  recentStatus = 502;
+  await enter('Família');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await within(hero).findByRole('heading', { name: /Divertida Mente 2|Paddington 2/ });
+});
+test('com 1 filme não há setas', async () => {
+  recentList = [card({ id: 51, title: 'Ano Um' })];
+  byGenre[''] = { results: [card({ id: 51, title: 'Ano Um' })] };
+  await enter('Família');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await within(hero).findByRole('heading', { name: 'Ano Um' });
+  expect(within(hero).queryByRole('button', { name: 'Próximo destaque' })).not.toBeInTheDocument();
+});
+test('trocar filtros recarrega a lista do destaque', async () => {
+  recentList = [card({ id: 51, title: 'Ano Um' }), card({ id: 52, title: 'Ano Dois' })];
+  await enter('Casal');
+  await screen.findByRole('heading', { name: /Ano Um|Ano Dois/ });
+  const before = recentUrls.length;
+  fireEvent.click(screen.getByRole('button', { name: /Só os nossos/ }));
+  await waitFor(() => expect(recentUrls.length).toBe(before + 1));
+  expect(recentUrls.at(-1)?.searchParams.get('soNossos')).toBe('0');
 });

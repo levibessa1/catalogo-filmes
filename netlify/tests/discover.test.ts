@@ -127,3 +127,13 @@ test('no máximo 8 detalhes em paralelo', async () => {
   expect(peak).toBeLessThanOrEqual(8);
   expect(peak).toBeGreaterThan(1);
 });
+
+test('recent=1 manda as datas ao TMDB', async () => {
+  const calls = mockTmdb({ 1: { ids: [1], total_pages: 1 } }, { 1: [8] });
+  await handler(req('recent=1'));
+  expect(discoverCalls(calls)[0].url.searchParams.has('primary_release_date.gte')).toBe(true);
+});
+test('recent inválido → 400', async () => {
+  mockTmdb({}, {});
+  expect((await handler(req('recent=talvez'))).status).toBe(400);
+});

@@ -1,6 +1,6 @@
 import type { Config } from '@netlify/functions';
 import { MAX_DISCOVER_PAGES, PAGE_SIZE } from '../../shared/config';
-import { buildDiscoverParams, parseFilters } from '../../shared/filters';
+import { buildDiscoverParams, parseFilters, recentRange } from '../../shared/filters';
 import type { DiscoverResponse, MovieCard } from '../../shared/types';
 import { settleWithLimit } from '../lib/concurrency';
 import { fetchCard, keepCard } from '../lib/enrich';
@@ -23,13 +23,19 @@ export default async (req: Request): Promise<Response> => {
   }
   const start = Number(pageRaw);
 
+  const recentRaw = q.get('recent');
+  if (recentRaw !== null && recentRaw !== '1' && recentRaw !== '0') {
+    return Response.json({ error: `recent inválido "${recentRaw}"` }, { status: 400 });
+  }
+  const recent = recentRaw === '1' ? recentRange(new Date()) : undefined;
+
   try {
     const results: MovieCard[] = [];
     let page = start;
     let nextPage: number | null = null;
 
     for (let scanned = 0; scanned < MAX_DISCOVER_PAGES; scanned++, page++) {
-      const disc = await tmdbGet<DiscoverPage>('/discover/movie', buildDiscoverParams(f, page));
+      const disc = await tmdbGet<DiscoverPage>('/discover/movie', buildDiscoverParams(f, page, { recent }));
       // Um filme com erro (removido, 429...) é pulado; só o discover derruba a página.
       const settled = await settleWithLimit(disc.results, DETAIL_CONCURRENCY, (r) =>
         fetchCard(r.id, f.houseProviderIds),

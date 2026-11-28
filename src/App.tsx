@@ -3,7 +3,7 @@ import { filtersToQuery } from '../shared/filters';
 import { genresFor } from '../shared/genres';
 import { rowsFor } from '../shared/rows';
 import type { Filters, Meta, Mode, MovieCard, MovieDetail } from '../shared/types';
-import { fetchMeta, fetchMovie } from './api';
+import { fetchHeroList, fetchMeta, fetchMovie } from './api';
 import { BottomNav, type View } from './components/BottomNav';
 import { FavoritesScreen } from './components/FavoritesScreen';
 import { FiltersPanel } from './components/FiltersPanel';
@@ -37,6 +37,7 @@ export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [loaded, setLoaded] = useState<Record<string, MovieCard[]>>({});
   const [hero, setHero] = useState<MovieCard | null>(null);
+  const [recent, setRecent] = useState<MovieCard[] | null>(null); // null = ainda não chegou
   const [heroDetail, setHeroDetail] = useState<MovieDetail | null>(null);
   const [open, setOpen] = useState<MovieCard | null>(null);
   const [view, setView] = useState<View>('descobrir');
@@ -58,6 +59,7 @@ export default function App() {
     setFilters(f);
     setLoaded({});
     setHero(null);
+    setRecent(null);
     setGenreId(null);
   };
 
@@ -84,9 +86,28 @@ export default function App() {
 
   const onLoaded = useCallback((key: string, movies: MovieCard[]) => {
     setLoaded((prev) => ({ ...prev, [key]: movies }));
-    // Destaque inicial: sorteio entre os 10 primeiros de "Os mais bem avaliados".
-    if (key === 'top' && movies.length) setHero((h) => h ?? pickRandom(movies.slice(0, 10)));
   }, []);
+
+  // Lista do destaque: os mais bem avaliados do ano. Falha ou vazia => cai nos "mais bem avaliados" das fileiras.
+  useEffect(() => {
+    if (!profileChosen) return;
+    let alive = true;
+    fetchHeroList(filters)
+      .then((r) => alive && setRecent(r.results))
+      .catch(() => alive && setRecent([]));
+    return () => { alive = false; };
+  }, [generation, profileChosen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const heroList = useMemo(
+    () => (recent === null ? [] : recent.length ? recent : loaded.top ?? []),
+    [recent, loaded.top],
+  );
+  const heroListReady = recent !== null && (recent.length > 0 || 'top' in loaded);
+
+  // Destaque inicial: sorteio entre os 10 primeiros da lista.
+  useEffect(() => {
+    if (heroList.length) setHero((h) => h ?? pickRandom(heroList.slice(0, 10)));
+  }, [heroList]);
 
   const allMovies = useMemo(() => {
     const seen = new Map<number, MovieCard>();
@@ -95,7 +116,14 @@ export default function App() {
   }, [loaded]);
 
   // Hero sem "Os mais bem avaliados" (ex.: fileira vazia): usa o primeiro filme disponível.
-  const heroMovie = hero ?? allMovies[0] ?? null;
+  const heroMovie = hero ?? (heroListReady ? allMovies[0] : null) ?? null;
+
+  const stepHero = (delta: number) => {
+    const n = heroList.length;
+    if (n < 2) return;
+    const i = heroList.findIndex((m) => m.id === heroMovie?.id);
+    setHero(heroList[(i + delta + n) % n]);
+  };
 
   useEffect(() => {
     setHeroDetail(null);
@@ -131,8 +159,11 @@ export default function App() {
         movie={heroMovie}
         detail={heroDetail && heroDetail.id === heroMovie?.id ? heroDetail : null}
         onOpen={setOpen}
-        onShuffle={() => setHero(pickRandom(allMovies))}
-        shuffleDisabled={allMovies.length === 0}
+        onShuffle={() => setHero(pickRandom(heroList.length ? heroList : allMovies))}
+        shuffleDisabled={allMovies.length === 0 && heroList.length === 0}
+        onPrev={() => stepHero(-1)}
+        onNext={() => stepHero(1)}
+        canNavigate={heroList.length >= 2}
         variant={filters.mode === 'casal' ? 'sala' : 'palco'}
         empty={empty}
       />

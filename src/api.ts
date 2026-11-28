@@ -55,6 +55,14 @@ export function fetchDiscover(f: Filters, page: number): Promise<DiscoverRespons
   return get(`/api/discover?${q}`);
 }
 
+/** Lista do destaque: os mais bem avaliados dos últimos 12 meses. */
+export function fetchHeroList(f: Filters): Promise<DiscoverResponse> {
+  const q = filtersToQuery(f);
+  q.set('page', '1');
+  q.set('recent', '1');
+  return get(`/api/discover?${q}`);
+}
+
 export function fetchMovie(id: number, houseIds: number[]): Promise<MovieDetail> {
   return get(`/api/movie/${id}?house=${houseIds.join(',')}`);
 }

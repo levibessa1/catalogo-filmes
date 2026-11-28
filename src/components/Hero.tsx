@@ -1,7 +1,7 @@
 import type { MovieCard, MovieDetail } from '../../shared/types';
 import { img } from '../api';
 import { formatRating, formatRuntime, formatScore } from '../format';
-import { IconInfo, IconPlay, IconShuffle } from './Icons';
+import { IconChevronLeft, IconChevronRight, IconInfo, IconPlay, IconShuffle } from './Icons';
 import { Screen } from './Screen';
 
 interface Props {
@@ -10,13 +10,17 @@ interface Props {
   onOpen: (c: MovieCard) => void;
   onShuffle: () => void;
   shuffleDisabled: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+  /** Há 2 ou mais filmes na lista do destaque. */
+  canNavigate: boolean;
   /** 'palco' (Família): imagem de fundo com cortinas. 'sala' (Casal): telão, facho e poltronas. */
   variant: 'palco' | 'sala';
   /** Todas as fileiras chegaram e não há filme nenhum: nada a esperar. */
   empty: boolean;
 }
 
-export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, variant, empty }: Props) {
+export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, onPrev, onNext, canNavigate, variant, empty }: Props) {
   const meta = movie && (
     <div className="hero-meta">
       <span className="score">★ {formatScore(movie.voteAverage)}</span>
@@ -36,11 +40,19 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, varian
     </div>
   );
 
+  const arrows = canNavigate && (
+    <>
+      <button type="button" className="hero-arrow prev" aria-label="Destaque anterior" onClick={onPrev}><IconChevronLeft /></button>
+      <button type="button" className="hero-arrow next" aria-label="Próximo destaque" onClick={onNext}><IconChevronRight /></button>
+    </>
+  );
+
   if (variant === 'sala') {
     const src = movie ? img(movie.backdropPath, 'w1280') ?? img(movie.posterPath, 'w780') : null;
     return (
       <section className="hero sala" aria-label="Destaque">
         <Screen src={src} title={movie?.title} loading={!movie && !empty} />
+        {arrows}
         <div className="hero-body">
           {movie && <span className="hero-label">Sugestão para hoje</span>}
           {meta}
@@ -56,6 +68,7 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, varian
   return (
     <section className="hero" aria-label="Destaque" style={bg ? { backgroundImage: `url(${bg})` } : undefined}>
       <div className="hero-shade" />
+      {arrows}
       <div className="hero-body">
         {movie ? (
           <>

@@ -36,6 +36,16 @@ export const IconChevronDown = () => (
     <path d="m6 9 6 6 6-6" />
   </Svg>
 );
+export const IconChevronLeft = () => (
+  <Svg>
+    <path d="m15 6-6 6 6 6" />
+  </Svg>
+);
+export const IconChevronRight = () => (
+  <Svg>
+    <path d="m9 6 6 6-6 6" />
+  </Svg>
+);
 export const IconHome = () => (
   <Svg>
     <path d="M4 11 12 4l8 7M6 9.5V20h12V9.5" />
