@@ -1,6 +1,7 @@
 import { effectiveProviders } from '../../shared/filters';
 import { isAllowed, resolveRating, type ReleaseDates } from '../../shared/rating';
-import type { AccessType, Filters, MovieCard, ProviderRef } from '../../shared/types';
+import type { AccessType, Filters, MovieCard, MovieRating, ProviderRef } from '../../shared/types';
+import { tmdbGet } from './tmdb';
 
 const ACCESS: AccessType[] = ['flatrate', 'rent', 'buy'];
 
@@ -41,12 +42,23 @@ export function toMovieCard(d: TmdbMovieDetails, houseIds: number[]): MovieCard 
   };
 }
 
+/** Família só aceita filme com classificação dentro do limite; Casal aceita tudo. */
+export function allowedForMode(rating: MovieRating | null, f: Filters): boolean {
+  if (f.mode !== 'familia') return true;
+  return rating !== null && isAllowed(rating.value, f.familyAgeLimit);
+}
+
+/** Busca os detalhes no TMDB e monta o cartão. */
+export async function fetchCard(id: number, houseIds: number[]): Promise<MovieCard> {
+  const d = await tmdbGet<TmdbMovieDetails>(`/movie/${id}`, new URLSearchParams({ append_to_response: 'release_dates,watch/providers' }));
+  return toMovieCard(d, houseIds);
+}
+
 export function keepCard(card: MovieCard, f: Filters): boolean {
   const { providerIds, accessTypes } = effectiveProviders(f);
   const available = accessTypes.some((a) =>
     card.providers[a].some((p) => providerIds.length === 0 || providerIds.includes(p.id)),
   );
   if (!available) return false;
-  if (f.mode === 'familia') return card.rating !== null && isAllowed(card.rating.value, f.familyAgeLimit);
-  return true;
+  return allowedForMode(card.rating, f);
 }

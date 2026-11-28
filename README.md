@@ -44,6 +44,10 @@ curl -s -H "Authorization: Bearer $TMDB_TOKEN" \
   "https://api.themoviedb.org/3/watch/providers/movie?watch_region=BR" | grep -oE '"provider_id":[0-9]+,"provider_name":"[^"]+"'
 ```
 
+## Favoritos da casa
+
+Os favoritos são compartilhados entre os aparelhos e guardados no Netlify Blobs, separados por perfil (Família e Casal). Para poder gravar, crie `HOUSE_CODE` no `.env` e nas variáveis do Netlify, com pelo menos 6 caracteres e nada óbvio. Sem ele, os favoritos ficam só para leitura.
+
 ## Estrutura
 
 - `shared/`: regras puras (filtros, classificação indicativa BR→EUA, configuração)

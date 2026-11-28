@@ -1,6 +1,6 @@
 import { DEFAULT_FILTERS } from '../../shared/config';
 import type { Filters } from '../../shared/types';
-import { keepCard, toMovieCard, type TmdbMovieDetails } from './enrich';
+import { allowedForMode, keepCard, toMovieCard, type TmdbMovieDetails } from './enrich';
 
 const HOUSE = [8, 1796, 119];
 const prov = (id: number) => ({ provider_id: id, provider_name: `P${id}`, logo_path: `/p${id}.png` });
@@ -77,4 +77,18 @@ describe('keepCard', () => {
 test('toMovieCard preenche backdropPath', () => {
   expect(toMovieCard(details({ backdrop_path: '/b.jpg' }), [8]).backdropPath).toBe('/b.jpg');
   expect(toMovieCard(details(), [8]).backdropPath).toBeNull();
+});
+
+describe('allowedForMode', () => {
+  test('Casal aceita filme sem classificação', () => {
+    expect(allowedForMode(null, { ...DEFAULT_FILTERS, mode: 'casal' })).toBe(true);
+  });
+  test('Família rejeita sem classificação', () => {
+    expect(allowedForMode(null, { ...DEFAULT_FILTERS, mode: 'familia', familyAgeLimit: '12' })).toBe(false);
+  });
+  test('Família rejeita acima do limite e aceita dentro dele', () => {
+    const f: Filters = { ...DEFAULT_FILTERS, mode: 'familia', familyAgeLimit: '12' };
+    expect(allowedForMode({ value: '14', source: 'BR' }, f)).toBe(false);
+    expect(allowedForMode({ value: '10', source: 'BR' }, f)).toBe(true);
+  });
 });
