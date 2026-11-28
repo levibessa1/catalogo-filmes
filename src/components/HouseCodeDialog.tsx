@@ -6,9 +6,14 @@ export function HouseCodeDialog({ wrong, onSubmit, onCancel }: Props) {
   const [code, setCode] = useState('');
   const ref = useRef<HTMLFormElement>(null);
 
-  // Capturado na renderização: o autoFocus do campo roda antes dos efeitos.
+  const inputRef = useRef<HTMLInputElement>(null);
   const [previous] = useState(() => document.activeElement as HTMLElement | null);
-  useEffect(() => () => previous?.focus?.(), [previous]);
+  // Foca o campo no efeito (e não só por autoFocus): no StrictMode o ciclo
+  // montar -> limpar -> montar devolve o foco ao campo depois da restauração.
+  useEffect(() => {
+    inputRef.current?.focus();
+    return () => previous?.focus?.();
+  }, [previous]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.stopPropagation(); onCancel(); return; }
@@ -37,7 +42,7 @@ export function HouseCodeDialog({ wrong, onSubmit, onCancel }: Props) {
         <h2>Código da casa</h2>
         <label className="field">
           Código da casa
-          <input type="password" autoComplete="off" autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
+          <input type="password" autoComplete="off" ref={inputRef} value={code} onChange={(e) => setCode(e.target.value)} />
         </label>
         {wrong && <p role="alert" className="code-error">Código incorreto. Tente de novo.</p>}
         <button type="submit" className="btn-primary" disabled={!code.trim()}>Salvar</button>

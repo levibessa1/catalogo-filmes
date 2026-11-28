@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { MovieCard } from '../shared/types';
 import App from './App';
@@ -324,8 +325,9 @@ test('trocar de perfil volta para Descobrir', async () => {
   expect(screen.getByRole('button', { name: /Só os nossos/ })).toBeInTheDocument();
 });
 
-test('Escape fecha o painel do código e o foco começa no campo', async () => {
-  await enter('Casal');
+test('painel do código (StrictMode): foco no campo, Tab/Shift+Tab presos, Escape fecha e devolve o foco', async () => {
+  render(<StrictMode><App /></StrictMode>);
+  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
   const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
   fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
   const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
@@ -335,9 +337,15 @@ test('Escape fecha o painel do código e o foco começa no campo', async () => {
   const dlg = await screen.findByRole('dialog', { name: 'Código da casa' });
   const field = within(dlg).getByLabelText('Código da casa');
   expect(field).toHaveFocus();
-  fireEvent.keyDown(field, { key: 'Tab', shiftKey: true });
-  expect(dlg.contains(document.activeElement)).toBe(true);
-  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.change(field, { target: { value: 'x' } });
+  const close = within(dlg).getByRole('button', { name: 'Fechar' });
+  const save = within(dlg).getByRole('button', { name: 'Salvar' });
+  save.focus();
+  fireEvent.keyDown(save, { key: 'Tab' });
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+  expect(save).toHaveFocus();
+  fireEvent.keyDown(save, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Código da casa' })).not.toBeInTheDocument());
   expect(writes).toHaveLength(0);
   expect(heartBtn).toHaveFocus();
