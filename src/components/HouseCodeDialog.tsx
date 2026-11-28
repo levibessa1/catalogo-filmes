@@ -1,12 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Props { wrong: boolean; onSubmit: (code: string) => void; onCancel: () => void }
 
 export function HouseCodeDialog({ wrong, onSubmit, onCancel }: Props) {
   const [code, setCode] = useState('');
+  const ref = useRef<HTMLFormElement>(null);
+
+  // Capturado na renderização: o autoFocus do campo roda antes dos efeitos.
+  const [previous] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => () => previous?.focus?.(), [previous]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') { e.stopPropagation(); onCancel(); return; }
+    if (e.key !== 'Tab' || !ref.current) return;
+    const items = Array.from(ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)'));
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !ref.current.contains(active))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (active === last || !ref.current.contains(active))) { e.preventDefault(); first.focus(); }
+  };
   return (
     <div className="sheet-backdrop" onClick={onCancel}>
       <form
+        ref={ref}
+        onKeyDown={onKeyDown}
         className="sheet code-dialog"
         role="dialog"
         aria-modal="true"

@@ -323,3 +323,32 @@ test('trocar de perfil volta para Descobrir', async () => {
   expect(within(nav()).getByRole('button', { name: 'Descobrir' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('button', { name: /Só os nossos/ })).toBeInTheDocument();
 });
+
+test('Escape fecha o painel do código e o foco começa no campo', async () => {
+  await enter('Casal');
+  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
+  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
+  const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
+  const heartBtn = within(sheet).getByRole('button', { name: /Guardar nos favoritos/ });
+  heartBtn.focus();
+  fireEvent.click(heartBtn);
+  const dlg = await screen.findByRole('dialog', { name: 'Código da casa' });
+  const field = within(dlg).getByLabelText('Código da casa');
+  expect(field).toHaveFocus();
+  fireEvent.keyDown(field, { key: 'Tab', shiftKey: true });
+  expect(dlg.contains(document.activeElement)).toBe(true);
+  fireEvent.keyDown(field, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Código da casa' })).not.toBeInTheDocument());
+  expect(writes).toHaveLength(0);
+  expect(heartBtn).toHaveFocus();
+});
+
+test('trocar de tela antes de 400 ms cancela a busca pendente', async () => {
+  await enter('Casal');
+  await goFav();
+  fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'ame' } });
+  expect(await screen.findByText('Buscando…')).toBeInTheDocument();
+  fireEvent.click(within(nav()).getByRole('button', { name: 'Descobrir' }));
+  await new Promise((r) => setTimeout(r, 700));
+  expect(searchUrls).toHaveLength(0);
+});

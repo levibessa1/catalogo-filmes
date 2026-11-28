@@ -61,6 +61,7 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
 
       {searching ? (
         <>
+          {!results && !searchError && <p className="status" role="status">Buscando…</p>}
           {searchError && <p className="status">Não deu para buscar agora. Tente de novo.</p>}
           {results && results.length === 0 && <p className="status">Nenhum filme encontrado.</p>}
           {results && results.length > 0 && (
