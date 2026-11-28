@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { filtersToQuery } from '../shared/filters';
+import { genresFor } from '../shared/genres';
 import { rowsFor } from '../shared/rows';
 import type { Filters, Meta, Mode, MovieCard, MovieDetail } from '../shared/types';
 import { fetchMeta, fetchMovie } from './api';
@@ -7,6 +8,8 @@ import { BottomNav, type View } from './components/BottomNav';
 import { FavoritesScreen } from './components/FavoritesScreen';
 import { FiltersPanel } from './components/FiltersPanel';
 import { Footer } from './components/Footer';
+import { GenreBar } from './components/GenreBar';
+import { GenreGrid } from './components/GenreGrid';
 import { Header } from './components/Header';
 import { HouseCodeDialog } from './components/HouseCodeDialog';
 import { Hero } from './components/Hero';
@@ -30,6 +33,7 @@ export default function App() {
   const [heroDetail, setHeroDetail] = useState<MovieDetail | null>(null);
   const [open, setOpen] = useState<MovieCard | null>(null);
   const [view, setView] = useState<View>('descobrir');
+  const [genreId, setGenreId] = useState<number | null>(null);
   const [panel, setPanel] = useState<'filters' | 'settings' | null>(null);
 
   const fav = useFavorites(filters);
@@ -44,6 +48,7 @@ export default function App() {
     setFilters(f);
     setLoaded({});
     setHero(null);
+    setGenreId(null);
   };
 
   const chooseProfile = (mode: Mode) => {
@@ -76,6 +81,9 @@ export default function App() {
     return () => { alive = false; };
   }, [heroMovie?.id, filters.houseProviderIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const genres = genresFor(filters.mode);
+  const genre = genres.find((g) => g.id === genreId) ?? null;
+
   const allSettled = rows.every((r) => r.key in loaded);
   const empty = allSettled && allMovies.length === 0;
 
@@ -102,7 +110,11 @@ export default function App() {
         shuffleDisabled={allMovies.length === 0}
       />
 
-      <main className="rows" key={generation}>
+      <GenreBar genres={genres} selected={genreId} onSelect={setGenreId} />
+
+      {genre && <GenreGrid key={`${genreId}-${generation}`} genre={genre} filters={filters} onOpen={setOpen} />}
+
+      <main className="rows" key={generation} hidden={genreId !== null}>
         {empty && <p className="status">Nenhum filme com esses filtros. Tente baixar a nota mínima em ⚙️ ou ligar mais serviços.</p>}
         {rows.map((def, i) => (
           <Row key={def.key} def={def} filters={filters} eager={i < EAGER_ROWS} onLoaded={onLoaded} onOpen={setOpen} />

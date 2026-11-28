@@ -413,3 +413,55 @@ test('favorito stale nos detalhes não mostra a nota 0.0', async () => {
   const sheet = await screen.findByRole('dialog', { name: 'Antigo' });
   expect(within(sheet).queryByText(/★/)).not.toBeInTheDocument();
 });
+
+test('escolher Comédia troca as fileiras por uma grade de comédias; Tudo volta', async () => {
+  byGenre['35'] = { results: [card({ id: 20, title: 'Curtindo a Vida Adoidado' })], nextPage: 2 };
+  await enter('Casal');
+  const bar = await screen.findByRole('navigation', { name: 'Gêneros' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Comédia' }));
+  const grid = await screen.findByRole('region', { name: 'Comédia' });
+  expect(await within(grid).findByRole('button', { name: /Curtindo a Vida Adoidado/ })).toBeInTheDocument();
+  expect(within(bar).getByRole('button', { name: 'Comédia' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('region', { name: 'Os mais bem avaliados' })).not.toBeInTheDocument(); // hidden
+  expect(discoverUrls.at(-1)?.searchParams.get('genres')).toBe('35');
+  fireEvent.click(within(grid).getByRole('button', { name: 'Ver mais' }));
+  await waitFor(() => expect(discoverUrls.at(-1)?.searchParams.get('page')).toBe('2'));
+  fireEvent.click(within(bar).getByRole('button', { name: 'Tudo' }));
+  expect(await screen.findByRole('region', { name: 'Os mais bem avaliados' })).toBeInTheDocument();
+});
+
+test('Família não oferece Terror e oferece Família', async () => {
+  await enter('Família');
+  const bar = await screen.findByRole('navigation', { name: 'Gêneros' });
+  expect(within(bar).queryByRole('button', { name: 'Terror' })).not.toBeInTheDocument();
+  expect(within(bar).getByRole('button', { name: 'Família' })).toBeInTheDocument();
+});
+
+test('gênero sem filmes mostra mensagem com direção', async () => {
+  await enter('Casal');
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Gêneros' })).getByRole('button', { name: 'Terror' }));
+  expect(await screen.findByText(/Nenhum filme de Terror com esses filtros\. Desligue “Só os nossos”/)).toBeInTheDocument();
+});
+
+test('trocar "Só os nossos" com gênero aberto volta para Tudo', async () => {
+  byGenre['35'] = { results: [card({ id: 20, title: 'Curtindo a Vida Adoidado' })] };
+  await enter('Casal');
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Gêneros' })).getByRole('button', { name: 'Comédia' }));
+  await screen.findByRole('region', { name: 'Comédia' });
+  fireEvent.click(screen.getByRole('button', { name: /Só os nossos/ }));
+  expect(await screen.findByRole('region', { name: 'Os mais bem avaliados' })).toBeInTheDocument();
+  // A fileira "Comédia" também é uma região; o que deve sumir é a grade do gênero.
+  expect(document.querySelector('.genre-grid')).toBeNull();
+  expect(screen.getByRole('navigation', { name: 'Gêneros' })).toBeInTheDocument();
+});
+
+test('ir aos Favoritos e voltar mantém o gênero; barra só em Descobrir', async () => {
+  byGenre['35'] = { results: [card({ id: 20, title: 'Curtindo a Vida Adoidado' })] };
+  await enter('Casal');
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Gêneros' })).getByRole('button', { name: 'Comédia' }));
+  await screen.findByRole('region', { name: 'Comédia' });
+  await goFav();
+  expect(screen.queryByRole('navigation', { name: 'Gêneros' })).not.toBeInTheDocument();
+  fireEvent.click(within(nav()).getByRole('button', { name: /Descobrir/ }));
+  expect(await screen.findByRole('region', { name: 'Comédia' })).toBeInTheDocument();
+});
