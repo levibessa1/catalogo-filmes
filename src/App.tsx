@@ -17,14 +17,19 @@ import { MovieDetailSheet } from './components/MovieDetailSheet';
 import { ProfileGate } from './components/ProfileGate';
 import { Row } from './components/Row';
 import { SettingsPanel } from './components/SettingsPanel';
+import { pickQuote } from './quotes';
 import { pickRandom } from './random';
 import { loadSettings, saveSettings } from './settings';
 import { useFavorites } from './useFavorites';
 import './styles.css';
 
 const EAGER_ROWS = 3;
-// Topo do conteúdo (px) a partir do qual a barra de gêneros já está grudada sob o cabeçalho.
-const STUCK_CONTENT_TOP = 172;
+
+/** Topo do conteúdo (px) a partir do qual a barra de gêneros já está grudada sob o cabeçalho. */
+const stuckContentTop = () => {
+  const h = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().height || 0;
+  return h('.topbar') + h('.genre-bar') + 1; // +1: arredondamento de subpixel
+};
 
 export default function App() {
   const [filters, setFilters] = useState<Filters>(loadSettings);
@@ -37,6 +42,7 @@ export default function App() {
   const [view, setView] = useState<View>('descobrir');
   const [genreId, setGenreId] = useState<number | null>(null);
   const [panel, setPanel] = useState<'filters' | 'settings' | null>(null);
+  const [quote] = useState(() => pickQuote()); // uma frase por visita
 
   const fav = useFavorites(filters);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -58,7 +64,7 @@ export default function App() {
   // Trocar de gênero com a página rolada: leva o topo do conteúdo para logo abaixo da barra grudada.
   const onSelectGenre = (id: number | null) => {
     const top = contentRef.current?.getBoundingClientRect().top ?? Infinity;
-    scrollToContent.current = top <= STUCK_CONTENT_TOP;
+    scrollToContent.current = top <= stuckContentTop();
     setGenreId(id);
   };
 
@@ -116,6 +122,7 @@ export default function App() {
         onOpenFilters={() => setPanel('filters')}
         onOpenSettings={() => setPanel('settings')}
         showFilters={view === 'descobrir'}
+        quote={quote}
       />
 
       <div hidden={view === 'favoritos'}>

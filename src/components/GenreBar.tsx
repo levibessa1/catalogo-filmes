@@ -1,5 +1,6 @@
-import type { ComponentType } from 'react';
+import { useRef, type ComponentType } from 'react';
 import type { Genre } from '../../shared/genres';
+import { useCssHeightVar } from '../useCssHeightVar';
 import { IconBolt, IconCastle, IconHome, IconMountain, IconRocket, IconSmile } from './Icons';
 
 /** Desenhos dos gêneros do Família, para quem ainda não lê escolher sozinho. */
@@ -20,8 +21,10 @@ interface Props {
 }
 
 export function GenreBar({ genres, selected, onSelect, showIcons }: Props) {
+  const navRef = useRef<HTMLElement>(null);
+  useCssHeightVar(navRef, '--genre-bar-h');
   return (
-    <nav aria-label="Gêneros" className="genre-bar">
+    <nav ref={navRef} aria-label="Gêneros" className="genre-bar">
       <button type="button" className="genre-chip" aria-pressed={selected === null} onClick={() => onSelect(null)}>
         Tudo
       </button>

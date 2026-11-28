@@ -5,6 +5,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { saveHouseCode } from './houseCode';
 import type { MovieCard } from '../shared/types';
 import App from './App';
+import { QUOTES } from './quotes';
 
 const card = (over: Partial<MovieCard>): MovieCard => ({
   id: 1, title: 'Divertida Mente 2', year: 2024, posterPath: '/a.jpg', backdropPath: '/bk.jpg', voteAverage: 7.6, runtime: 96,
@@ -79,11 +80,34 @@ test('abre em "Quem vai assistir hoje?" e Família mostra as fileiras', async ()
   expect(discoverUrls.some((u) => u.searchParams.get('genres') === '16' && u.searchParams.get('mode') === 'familia')).toBe(true);
 });
 
-test('cabeçalho tem um cumprimento como título e o hero a etiqueta "Sugestão para hoje"', async () => {
+test('sem cumprimento: título oculto "Catálogo de Filmes"; hero mantém "Sugestão para hoje"', async () => {
   await enter();
   const hero = await screen.findByRole('region', { name: 'Destaque' });
   expect(within(hero).getByText('Sugestão para hoje')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)$/ })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Catálogo de Filmes' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)$/ })).not.toBeInTheDocument();
+});
+
+test('letreiro só no Casal, com uma das frases', async () => {
+  await enter('Família');
+  expect(screen.queryByRole('figure', { name: 'Letreiro' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Trocar perfil/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
+  const sign = await screen.findByRole('figure', { name: 'Letreiro' });
+  expect(QUOTES.some((q) => sign.textContent?.includes(q.text) && sign.textContent?.includes(q.author))).toBe(true);
+});
+
+test('a frase não muda entre trocas de perfil', async () => {
+  await enter('Casal');
+  const first = (await screen.findByRole('figure', { name: 'Letreiro' })).textContent;
+  fireEvent.click(screen.getByRole('button', { name: /Só os nossos/ }));
+  expect(screen.getByRole('figure', { name: 'Letreiro' }).textContent).toBe(first);
+});
+
+test('a altura do cabeçalho vai para --topbar-h', async () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 150 } as DOMRect);
+  await enter('Casal');
+  await waitFor(() => expect(document.documentElement.style.getPropertyValue('--topbar-h')).toBe('150px'));
 });
 
 test('trocar para Casal pelo cabeçalho refaz com mode=casal', async () => {
