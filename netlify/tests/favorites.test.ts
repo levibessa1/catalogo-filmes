@@ -140,3 +140,90 @@ describe('outros métodos', () => {
     expect((await call('POST', 'casal', '10')).status).toBe(405);
   });
 });
+
+describe('GET /api/favorites', () => {
+  const rec = (id: number, addedAt: string, rating: FavoriteRecord['rating'] = { value: 'L', source: 'BR' }): FavoriteRecord =>
+    ({ id, title: `Filme ${id}`, year: 2000, posterPath: '/s.jpg', backdropPath: null, rating, addedAt });
+  const list = (query = '?mode=casal', opts: { code?: string | null } = {}) => {
+    const code = opts.code === undefined ? CODE : opts.code;
+    return favorites(
+      new Request(`http://localhost/api/favorites${query}`, { headers: code === null ? {} : { 'X-House-Code': code } }),
+      { params: {} } as never,
+    );
+  };
+  const providersBody = { 'watch/providers': { results: { BR: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] } } } };
+
+  afterEach(() => { delete process.env.FAVORITES_BUDGET_MS; });
+
+  test('casal: ordena por addedAt decrescente, providers atuais e writable true', async () => {
+    MOVIES['10'] = { ...MOVIES['10'], ...providersBody };
+    await store.put('casal', rec(10, '2026-01-01T00:00:00.000Z'));
+    await store.put('casal', rec(20, '2026-02-01T00:00:00.000Z', { value: '16', source: 'BR' }));
+    const res = await list();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.writable).toBe(true);
+    expect(body.results.map((r: { id: number }) => r.id)).toEqual([20, 10]);
+    expect(body.results[1].providers.flatrate[0].id).toBe(8);
+    expect(body.results[1].stale).toBeUndefined();
+    delete (MOVIES['10'] as Record<string, unknown>)['watch/providers'];
+  });
+
+  test('sem HOUSE_CODE → 200 e writable false; não exige código', async () => {
+    delete process.env.HOUSE_CODE;
+    await store.put('casal', rec(10, '2026-01-01T00:00:00.000Z'));
+    const res = await list('?mode=casal', { code: null });
+    expect(res.status).toBe(200);
+    expect((await res.json()).writable).toBe(false);
+    process.env.HOUSE_CODE = CODE;
+    expect((await (await list('?mode=casal', { code: null })).json()).writable).toBe(true);
+  });
+
+  test('TMDB 500 → cartão stale do registro guardado', async () => {
+    await store.put('casal', rec(77, '2026-01-01T00:00:00.000Z', { value: '14', source: 'BR' }));
+    const res = await list();
+    expect(res.status).toBe(200);
+    const [c] = (await res.json()).results;
+    expect(c).toMatchObject({
+      id: 77, title: 'Filme 77', year: 2000, posterPath: '/s.jpg', voteAverage: 0, runtime: null, isHouse: false,
+      providers: { flatrate: [], rent: [], buy: [] }, rating: { value: '14', source: 'BR' }, stale: true,
+      addedAt: '2026-01-01T00:00:00.000Z',
+    });
+  });
+
+  test('Família ageLimit=12: oculta 16 (normal e stale) sem apagar; stale L aparece', async () => {
+    await store.put('familia', rec(20, '2026-01-01T00:00:00.000Z', { value: '16', source: 'BR' }));
+    await store.put('familia', rec(88, '2026-01-02T00:00:00.000Z', { value: '16', source: 'BR' }));
+    await store.put('familia', rec(99, '2026-01-03T00:00:00.000Z', { value: 'L', source: 'BR' }));
+    const res = await list('?mode=familia&ageLimit=12');
+    expect((await res.json()).results.map((r: { id: number }) => r.id)).toEqual([99]);
+    expect((await store.list('familia')).length).toBe(3);
+  });
+
+  test('orçamento: filme que não responde vira stale, o outro segue normal', async () => {
+    process.env.FAVORITES_BUDGET_MS = '50';
+    await store.put('casal', rec(10, '2026-01-01T00:00:00.000Z'));
+    await store.put('casal', rec(20, '2026-01-02T00:00:00.000Z'));
+    globalThis.fetch = vi.fn((input: RequestInfo | URL) => {
+      const u = new URL(String(input));
+      if (u.pathname.endsWith('/movie/20')) return new Promise<Response>(() => {});
+      return Promise.resolve(Response.json(MOVIES['10']));
+    }) as typeof fetch;
+    const body = await (await list()).json();
+    const by = Object.fromEntries(body.results.map((r: { id: number }) => [r.id, r]));
+    expect(by[20].stale).toBe(true);
+    expect(by[10].stale).toBeUndefined();
+  });
+
+  test('mode inválido → 400', async () => {
+    expect((await list('?mode=amigos')).status).toBe(400);
+  });
+
+  test('falha do store → 502', async () => {
+    vi.spyOn(store, 'list').mockRejectedValue(new Error('blobs'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await list();
+    expect(res.status).toBe(502);
+    expect(typeof (await res.json()).error).toBe('string');
+  });
+});

@@ -1,13 +1,16 @@
 import type { Config, Context } from '@netlify/functions';
 import { parseFilters } from '../../shared/filters';
-import type { Mode } from '../../shared/types';
+import type { FavoriteCard, FavoritesResponse, Mode } from '../../shared/types';
+import { settleWithLimit } from '../lib/concurrency';
 import { allowedForMode, fetchCard } from '../lib/enrich';
 import { getFavoritesStore, type FavoriteRecord } from '../lib/favorites-store';
-import { checkHouseCode } from '../lib/house-code';
+import { checkHouseCode, houseCodeConfigured } from '../lib/house-code';
 import { errorResponse } from '../lib/tmdb';
 
 const MAX_FAVORITES = 200;
 const MODES: Mode[] = ['familia', 'casal'];
+const DETAIL_CONCURRENCY = 8;
+const DEFAULT_BUDGET_MS = 6000;
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
@@ -63,8 +66,60 @@ async function deleteFavorite(mode: Mode, id: number): Promise<Response> {
   }
 }
 
+/** Cartão montado só com a cópia guardada, quando o TMDB falha ou estoura o orçamento. */
+function staleCard(r: FavoriteRecord): FavoriteCard {
+  return {
+    id: r.id,
+    title: r.title,
+    year: r.year,
+    posterPath: r.posterPath,
+    backdropPath: r.backdropPath,
+    voteAverage: 0,
+    runtime: null,
+    rating: r.rating,
+    providers: { flatrate: [], rent: [], buy: [] },
+    isHouse: false,
+    stale: true,
+    addedAt: r.addedAt,
+  };
+}
+
+async function listFavorites(req: Request): Promise<Response> {
+  const parsed = parseFilters(new URL(req.url).searchParams);
+  if (!parsed.ok) return fail(parsed.error, 400);
+  const f = parsed.filters;
+  if (f.mode !== 'familia' && f.mode !== 'casal') return fail(`mode inválido "${f.mode}"`, 400);
+
+  const budget = Number(process.env.FAVORITES_BUDGET_MS) || DEFAULT_BUDGET_MS;
+  const deadline = Date.now() + budget;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  try {
+    const records = (await getFavoritesStore().list(f.mode)).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    const settled = await settleWithLimit(records, DETAIL_CONCURRENCY, async (r): Promise<FavoriteCard> => {
+      const left = deadline - Date.now();
+      if (left <= 0) return staleCard(r);
+      const timeout = new Promise<null>((resolve) => timers.push(setTimeout(() => resolve(null), left)));
+      try {
+        const card = await Promise.race([fetchCard(r.id, f.houseProviderIds), timeout]);
+        return card ? { ...card, addedAt: r.addedAt } : staleCard(r);
+      } catch {
+        return staleCard(r);
+      }
+    });
+    const results = settled
+      .map((s, i) => (s.status === 'fulfilled' ? s.value : staleCard(records[i])))
+      .filter((c) => allowedForMode(c.rating, f));
+    const body: FavoritesResponse = { results, writable: houseCodeConfigured() };
+    return Response.json(body);
+  } catch (e) {
+    return errorResponse(e);
+  } finally {
+    timers.forEach(clearTimeout);
+  }
+}
+
 export default async (req: Request, context: Context): Promise<Response> => {
-  // GET (lista) entra na Task 3.
+  if (req.method === 'GET' && !context.params?.mode) return listFavorites(req);
   if (req.method !== 'PUT' && req.method !== 'DELETE') return fail('Método não permitido', 405);
 
   const mode = context.params?.mode ?? '';
