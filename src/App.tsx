@@ -134,6 +134,7 @@ export default function App() {
         onShuffle={() => setHero(pickRandom(allMovies))}
         shuffleDisabled={allMovies.length === 0}
         variant={filters.mode === 'casal' ? 'sala' : 'palco'}
+        empty={empty}
       />
 
       <GenreBar genres={genres} selected={genreId} onSelect={onSelectGenre} showIcons={filters.mode === 'familia'} />

@@ -12,9 +12,11 @@ interface Props {
   shuffleDisabled: boolean;
   /** 'palco' (Família): imagem de fundo com cortinas. 'sala' (Casal): telão, facho e poltronas. */
   variant: 'palco' | 'sala';
+  /** Todas as fileiras chegaram e não há filme nenhum: nada a esperar. */
+  empty: boolean;
 }
 
-export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, variant }: Props) {
+export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, variant, empty }: Props) {
   const meta = movie && (
     <div className="hero-meta">
       <span className="score">★ {formatScore(movie.voteAverage)}</span>
@@ -38,7 +40,7 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, varian
     const src = movie ? img(movie.backdropPath, 'w1280') ?? img(movie.posterPath, 'w780') : null;
     return (
       <section className="hero sala" aria-label="Destaque">
-        <Screen src={src} title={movie?.title} loading={!movie} />
+        <Screen src={src} title={movie?.title} loading={!movie && !empty} />
         <div className="hero-body">
           {movie && <span className="hero-label">Sugestão para hoje</span>}
           {meta}

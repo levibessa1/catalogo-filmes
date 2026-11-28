@@ -113,6 +113,8 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
   box-shadow: 0 0 0 1px var(--filete-forte), inset 0 1px 6px rgba(80, 40, 10, .18), 0 0 16px rgba(243, 231, 207, .1); }
 .app[data-perfil='casal'] .marquee blockquote { margin: 0; font-family: 'Stint Ultra Condensed', 'Arial Narrow', sans-serif;
   font-size: 1.12rem; line-height: 1.12; letter-spacing: .06em; text-transform: uppercase; text-wrap: balance; }
+/* Telas estreitas: a frase mais longa (Scorsese) continua em 2 linhas com folga. */
+@media (max-width: 359px) { .app[data-perfil='casal'] .marquee blockquote { font-size: clamp(1rem, 5.2vw, 1.12rem); } }
 .app[data-perfil='casal'] .marquee figcaption { margin-top: 2px; font-family: 'Stint Ultra Condensed', 'Arial Narrow', sans-serif;
   font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: #6a1322; opacity: .8; }
 .app[data-perfil='casal'] .marquee figcaption::before { content: '— '; }
@@ -388,14 +390,14 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .app[data-perfil='casal'] .hero.sala::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: conic-gradient(from 168deg at 50% 112%, transparent 0deg, rgba(var(--luz), .07) 8deg, rgba(var(--luz), .11) 12deg,
     rgba(var(--luz), .07) 16deg, transparent 24deg); }
-.app[data-perfil='casal'] .hero.sala:has(.tela[aria-busy='true'])::before {
+.app[data-perfil='casal'] .hero.sala:has(.tela[data-state='aquecendo'])::before {
   background: conic-gradient(from 168deg at 50% 112%, transparent 0deg, rgba(var(--luz), .12) 7deg, rgba(var(--luz), .24) 12deg,
     rgba(var(--luz), .12) 17deg, transparent 24deg);
   animation: aquece 1.6s ease-in-out infinite alternate; }
 .app[data-perfil='casal'] .hero.sala .hero-body { padding: 0; max-width: 680px; gap: 8px; }
 .app[data-perfil='casal'] .hero.sala .hero-label { font-size: .7rem; }
 .app[data-perfil='casal'] .hero.sala :is(.hero-label, .hero-meta, .hero-overview) { transition: opacity 1.2s ease-out; }
-.app[data-perfil='casal'] .hero.sala:has(.tela[aria-busy='true']) :is(.hero-label, .hero-meta, .hero-overview) { opacity: 0; transition: none; }
+.app[data-perfil='casal'] .hero.sala:has(.tela[data-state='aquecendo']) :is(.hero-label, .hero-meta, .hero-overview) { opacity: 0; transition: none; }
 
 /* Telão moderno: largo (2,39:1), moldura preta fina, reflexo quente embaixo. */
 /* No computador o telão para em ~46% da altura da janela, para a sala caber na primeira tela. */
@@ -405,23 +407,25 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .app[data-perfil='casal'] .tela-imagem { position: relative; width: 100%; height: 100%; border-radius: 2px; overflow: hidden; background: #0c0405; }
 .app[data-perfil='casal'] .tela-imagem::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6, 2, 3, .75), transparent 55%); }
 .app[data-perfil='casal'] .tela-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Imagem que ainda não chegou fica apagada, mesmo com o telão pronto (limite de espera); acende ao chegar. */
+.app[data-perfil='casal'] .tela-img:not(.carregada) { opacity: 0; }
 .app[data-perfil='casal'] .tela-titulo { position: absolute; left: 12px; right: 12px; bottom: clamp(8px, 2vw, 20px); z-index: 2; margin: 0;
   text-align: center; font-size: clamp(1.25rem, 3.6vw, 2.6rem); line-height: 1.1; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
 .app[data-perfil='casal'] .tela-msg { position: absolute; left: 0; right: 0; bottom: clamp(10px, 2vw, 22px); z-index: 2; text-align: center;
   font-size: .8rem; letter-spacing: .04em; color: #ffe7b8; }
 
 /* Aquecendo: tela apagada com o brilho do projetor pulsando; título e dados escondidos (mas no DOM). */
-.app[data-perfil='casal'] .tela[aria-busy='true'] { box-shadow: 0 18px 50px -10px rgba(var(--luz), .4), 0 0 0 1px rgba(255, 255, 255, .05); }
-.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-img,
-.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-titulo,
-.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-imagem::after { opacity: 0; }
-.app[data-perfil='casal'] .tela[aria-busy='true'] .tela-imagem::before { content: ''; position: absolute; inset: 0; z-index: 1; opacity: .8;
+.app[data-perfil='casal'] .tela[data-state='aquecendo'] { box-shadow: 0 18px 50px -10px rgba(var(--luz), .4), 0 0 0 1px rgba(255, 255, 255, .05); }
+.app[data-perfil='casal'] .tela[data-state='aquecendo'] .tela-img,
+.app[data-perfil='casal'] .tela[data-state='aquecendo'] .tela-titulo,
+.app[data-perfil='casal'] .tela[data-state='aquecendo'] .tela-imagem::after { opacity: 0; }
+.app[data-perfil='casal'] .tela[data-state='aquecendo'] .tela-imagem::before { content: ''; position: absolute; inset: 0; z-index: 1; opacity: .8;
   background: radial-gradient(70% 120% at 50% 55%, rgba(var(--luz), .55), rgba(var(--luz), .12) 45%, transparent 75%);
   animation: aquece 1.6s ease-in-out infinite alternate; }
 @keyframes aquece { from { opacity: .45; } to { opacity: 1; } }
 /* Acendendo: a imagem chega quente e assenta. Já em cache (.ja): sem atraso. */
-.app[data-perfil='casal'] .tela:not([aria-busy='true']):not(.ja) .tela-img { animation: acende 1.2s ease-out both; }
-.app[data-perfil='casal'] .tela:not([aria-busy='true']):not(.ja) .tela-titulo { animation: surge 1.2s ease-out both; }
+.app[data-perfil='casal'] .tela[data-state='pronto']:not(.ja) .tela-img.carregada { animation: acende 1.2s ease-out both; }
+.app[data-perfil='casal'] .tela[data-state='pronto']:not(.ja) .tela-titulo { animation: surge 1.2s ease-out both; }
 @keyframes acende { 0% { filter: brightness(2.2) sepia(.9) saturate(1.6); opacity: .2; } 55% { filter: brightness(1.4) sepia(.4); opacity: 1; } 100% { filter: none; opacity: 1; } }
 @keyframes surge { 0%, 45% { opacity: 0; } 100% { opacity: 1; } }
 
@@ -447,7 +451,7 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 
 @media (prefers-reduced-motion: reduce) {
   /* Luz parada, sem pulsar nem acender. */
-  .app[data-perfil='casal'] .tela[aria-busy='true'] .tela-imagem::before { opacity: .8; }
+  .app[data-perfil='casal'] .tela[data-state='aquecendo'] .tela-imagem::before { opacity: .8; }
   .app[data-perfil='casal'] .hero.sala :is(.hero-label, .hero-meta, .hero-overview) { transition: none; }
 }
 
