@@ -383,7 +383,7 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 
 /* A sala: o destaque deixa de ser arco e vira um salão escuro com telão. */
 .app[data-perfil='casal'] .hero.sala { min-height: 0; border-radius: 14px; display: flex; flex-direction: column; align-items: center;
-  gap: 14px; padding: clamp(18px, 3vw, 32px) clamp(14px, 3vw, 40px) calc(18px + clamp(14px, 2vw, 22px));
+  gap: 14px; padding: var(--pad-y) var(--pad-x) calc(18px + clamp(14px, 2vw, 22px));
   background: linear-gradient(180deg, #22090f 0%, #170609 100%); }
 .app[data-perfil='casal'] .hero.sala::after { box-shadow: inset 0 0 0 1px rgba(200, 161, 90, .4); }
 /* Facho do projetor: vem de trás da plateia, de baixo. */
@@ -401,26 +401,29 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 
 /* ---------- Setas do destaque: brancas, translúcidas e discretas (não competem com o filme) ---------- */
 .hero-arrow { position: absolute; z-index: 3; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
-  display: grid; place-items: center; color: rgba(255, 255, 255, .6); -webkit-tap-highlight-color: transparent; }
-.hero-arrow::before { content: ''; position: absolute; width: 32px; height: 32px; border-radius: 50%; background: rgba(8, 2, 4, .22); }
-.hero-arrow svg { position: relative; width: 20px; height: 20px; stroke-width: 1.5; filter: drop-shadow(0 1px 2px rgba(8, 2, 4, .5)); }
-.hero-arrow:hover, .hero-arrow:focus-visible { color: rgba(255, 255, 255, .95); }
-.hero-arrow:hover::before, .hero-arrow:focus-visible::before { background: rgba(8, 2, 4, .5); }
+  display: grid; place-items: center; color: rgba(255, 255, 255, .55); -webkit-tap-highlight-color: transparent; }
+.hero-arrow::before { content: ''; position: absolute; width: 36px; height: 36px; border-radius: 50%; background: rgba(0, 0, 0, .28); }
+.hero-arrow svg { position: relative; width: 18px; height: 18px; stroke-width: 1.75; filter: drop-shadow(0 1px 2px rgba(8, 2, 4, .5)); }
+.hero-arrow:hover, .hero-arrow:focus-visible { color: rgba(255, 255, 255, .9); }
+.hero-arrow:hover::before, .hero-arrow:focus-visible::before { background: rgba(0, 0, 0, .5); }
 .hero-arrow:focus-visible { outline: 2px solid var(--latao); outline-offset: -2px; border-radius: 50%; }
 /* Família: por dentro das cortinas, no alto do palco, acima do texto. */
 .app[data-perfil='familia'] .hero-arrow { top: 15%; margin-top: -22px; }
+/* Largo: o texto é centrado e as laterais ficam livres, então as setas vão para o meio do palco. */
+@media (min-width: 900px) { .app[data-perfil='familia'] .hero-arrow { top: 50%; } }
 .app[data-perfil='familia'] .hero-arrow.prev { left: calc(min(7%, 32px) + 7px + 4px); }
 .app[data-perfil='familia'] .hero-arrow.next { right: calc(min(7%, 32px) + 7px + 4px); }
-/* Casal: sobre as laterais do telão, no meio da altura dele. */
-.app[data-perfil='casal'] .hero.sala { --pad-x: clamp(14px, 3vw, 40px); --pad-y: clamp(18px, 3vw, 32px);
-  --tela-w: min(100% - 2 * var(--pad-x), 960px, 46vh * 2.39); }
-.app[data-perfil='casal'] .hero-arrow { top: calc(var(--pad-y) + var(--tela-w) / 2.39 / 2 - 22px); }
+/* Casal: sobre as laterais do telão, no meio da altura dele. As variáveis do .hero.sala são a fonte única de padding e largura do telão.
+   Em `margin-top` e `left`/`right` o % é a largura do .hero (em `top` seria a altura), por isso a altura do telão entra pela margem. */
+.app[data-perfil='casal'] .hero.sala { --pad-x: clamp(14px, 3vw, 40px); --pad-y: clamp(18px, 3vw, 32px); --tela-max: min(960px, 46vh * 2.39); }
+.app[data-perfil='casal'] .hero-arrow { --tela-w: min(100% - 2 * var(--pad-x), var(--tela-max)); top: var(--pad-y);
+  margin-top: calc(var(--tela-w) / 2.39 / 2 - 22px); }
 .app[data-perfil='casal'] .hero-arrow.prev { left: calc(50% - var(--tela-w) / 2 + 6px); }
 .app[data-perfil='casal'] .hero-arrow.next { right: calc(50% - var(--tela-w) / 2 + 6px); }
 
 /* Telão moderno: largo (2,39:1), moldura preta fina, reflexo quente embaixo. */
 /* No computador o telão para em ~46% da altura da janela, para a sala caber na primeira tela. */
-.app[data-perfil='casal'] .tela { position: relative; z-index: 1; width: min(100%, 960px, calc(46vh * 2.39)); aspect-ratio: 2.39 / 1; flex: none;
+.app[data-perfil='casal'] .tela { position: relative; z-index: 1; width: min(100%, var(--tela-max)); aspect-ratio: 2.39 / 1; flex: none;
   border-radius: 4px; padding: 3px; background: #060203;
   box-shadow: 0 18px 40px -12px rgba(var(--luz), .22), 0 0 0 1px rgba(255, 255, 255, .04); }
 .app[data-perfil='casal'] .tela-imagem { position: relative; width: 100%; height: 100%; border-radius: 2px; overflow: hidden; background: #0c0405; }
