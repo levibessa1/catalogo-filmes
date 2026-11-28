@@ -5,13 +5,15 @@ interface Props {
   title?: string;
   /** Ainda não há o que projetar (filme ou detalhes a caminho). */
   loading: boolean;
+  /** Clique na tela (atalho de mouse/toque; o teclado usa o botão "Mais informações"). */
+  onActivate?: () => void;
 }
 
 /** Tempo máximo que uma imagem lenta segura o telão apagado; depois, título e dados aparecem sem ela. */
 const WARMUP_CAP_MS = 8000;
 
 /** Telão do Casal: aquece enquanto espera a imagem e acende quando ela chega. */
-export function Screen({ src, title, loading }: Props) {
+export function Screen({ src, title, loading, onActivate }: Props) {
   // Imagem que já disparou onLoad/onError; outra `src` volta a aquecer sozinha.
   const [settled, setSettled] = useState<string | null>(null);
   const [broken, setBroken] = useState<string | null>(null);
@@ -41,7 +43,8 @@ export function Screen({ src, title, loading }: Props) {
   const finish = () => setSettled(src);
 
   return (
-    <div className={instant ? 'tela ja' : 'tela'} data-state={warming ? 'aquecendo' : 'pronto'}>
+    <div className={`tela${instant ? ' ja' : ''}${onActivate ? ' clicavel' : ''}`} data-state={warming ? 'aquecendo' : 'pronto'}
+      onClick={onActivate}>
       <div className="tela-imagem">
         {src && broken !== src && (
           <img ref={ref} className={settled === src ? 'tela-img carregada' : 'tela-img'} alt="" src={src} onLoad={finish}

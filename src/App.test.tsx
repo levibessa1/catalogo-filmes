@@ -780,3 +780,20 @@ test('trocar filtros recarrega a lista do destaque', async () => {
   await waitFor(() => expect(recentUrls.length).toBe(before + 1));
   expect(recentUrls.at(-1)?.searchParams.get('soNossos')).toBe('0');
 });
+
+test('Casal: clicar no telão abre os detalhes, como "Mais informações"', async () => {
+  await enter('Casal');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  const title = (await within(hero).findByRole('heading')).textContent!;
+  fireEvent.click(hero.querySelector('.tela')!);
+  expect(await screen.findByRole('dialog', { name: new RegExp(title) })).toBeInTheDocument();
+});
+
+test('Casal: telão sem filme não abre nada', async () => {
+  byGenre = {};
+  await enter('Casal');
+  const hero = await screen.findByRole('region', { name: 'Destaque' });
+  await screen.findByText(/Nenhum filme com esses filtros/);
+  fireEvent.click(hero.querySelector('.tela')!);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});

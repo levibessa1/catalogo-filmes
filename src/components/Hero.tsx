@@ -59,7 +59,8 @@ export function Hero({ movie, detail, onOpen, onShuffle, shuffleDisabled, onPrev
     const src = movie ? img(movie.backdropPath, 'w1280') ?? img(movie.posterPath, 'w780') : null;
     return (
       <section className="hero sala" aria-label="Destaque">
-        <Screen src={src} title={movie?.title} loading={!movie && !empty} />
+        <Screen src={src} title={movie?.title} loading={!movie && !empty}
+          onActivate={movie ? () => onOpen(movie) : undefined} />
         {arrows}
         {live}
         <div className="hero-body">
