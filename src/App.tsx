@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { filtersToQuery } from '../shared/filters';
 import { genresFor } from '../shared/genres';
 import { rowsFor } from '../shared/rows';
@@ -23,6 +23,8 @@ import { useFavorites } from './useFavorites';
 import './styles.css';
 
 const EAGER_ROWS = 3;
+// Topo do conteúdo (px) a partir do qual a barra de gêneros já está grudada sob o cabeçalho.
+const STUCK_CONTENT_TOP = 172;
 
 export default function App() {
   const [filters, setFilters] = useState<Filters>(loadSettings);
@@ -37,6 +39,8 @@ export default function App() {
   const [panel, setPanel] = useState<'filters' | 'settings' | null>(null);
 
   const fav = useFavorites(filters);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const scrollToContent = useRef(false);
 
   useEffect(() => { fetchMeta().then(setMeta).catch(() => setMeta(null)); }, []);
 
@@ -50,6 +54,20 @@ export default function App() {
     setHero(null);
     setGenreId(null);
   };
+
+  // Trocar de gênero com a página rolada: leva o topo do conteúdo para logo abaixo da barra grudada.
+  const onSelectGenre = (id: number | null) => {
+    const top = contentRef.current?.getBoundingClientRect().top ?? Infinity;
+    scrollToContent.current = top <= STUCK_CONTENT_TOP;
+    setGenreId(id);
+  };
+
+  useEffect(() => {
+    if (!scrollToContent.current) return;
+    scrollToContent.current = false;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    contentRef.current?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }, [genreId]);
 
   const chooseProfile = (mode: Mode) => {
     change({ ...filters, mode });
@@ -110,16 +128,19 @@ export default function App() {
         shuffleDisabled={allMovies.length === 0}
       />
 
-      <GenreBar genres={genres} selected={genreId} onSelect={setGenreId} />
+      <GenreBar genres={genres} selected={genreId} onSelect={onSelectGenre} />
+
+      <div ref={contentRef} className="genre-content">
 
       {genre && <GenreGrid key={`${genreId}-${generation}`} genre={genre} filters={filters} onOpen={setOpen} />}
 
       <main className="rows" key={generation} hidden={genreId !== null}>
-        {empty && <p className="status">Nenhum filme com esses filtros. Tente baixar a nota mínima em ⚙️ ou ligar mais serviços.</p>}
+        {empty && <p className="status">Nenhum filme com esses filtros. Tente baixar a nota mínima em Configurações ou ligar mais serviços.</p>}
         {rows.map((def, i) => (
           <Row key={def.key} def={def} filters={filters} eager={i < EAGER_ROWS} onLoaded={onLoaded} onOpen={setOpen} />
         ))}
       </main>
+      </div>
       </div>
 
       {view === 'favoritos' && <FavoritesScreen filters={filters} fav={fav} onOpen={setOpen} />}

@@ -465,3 +465,29 @@ test('ir aos Favoritos e voltar mantém o gênero; barra só em Descobrir', asyn
   fireEvent.click(within(nav()).getByRole('button', { name: /Descobrir/ }));
   expect(await screen.findByRole('region', { name: 'Comédia' })).toBeInTheDocument();
 });
+
+test('favorito com nota 8+ mostra a moldura premium; abaixo disso não', async () => {
+  favs = [card({ id: 1, title: 'Cidade de Deus', voteAverage: 8.6 }), card({ id: 2, title: 'Paddington 2', voteAverage: 7.4 })];
+  await enter('Casal');
+  await goFav();
+  const grid = await screen.findByRole('list', { name: 'Favoritos' });
+  expect(await within(grid).findByRole('button', { name: /Cidade de Deus/ })).toHaveClass('fav-poster', 'premium');
+  expect(within(grid).getByRole('button', { name: /Paddington 2/ })).not.toHaveClass('premium');
+});
+
+test('trocar de gênero com a página rolada leva o conteúdo para baixo da barra; no topo não rola', async () => {
+  byGenre['16'] = { results: ANIM };
+  const spy = vi.fn();
+  Element.prototype.scrollIntoView = spy;
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+  await enter();
+  await screen.findByRole('region', { name: 'Animação' });
+  const bar = screen.getByRole('navigation', { name: 'Gêneros' });
+  rect.mockReturnValue({ top: 600 } as DOMRect); // acima da barra: não rola
+  fireEvent.click(within(bar).getByRole('button', { name: 'Animação' }));
+  expect(within(bar).getByRole('button', { name: 'Animação' })).toHaveAttribute('aria-pressed', 'true');
+  expect(spy).not.toHaveBeenCalled();
+  rect.mockReturnValue({ top: -400 } as DOMRect); // rolado: rola
+  fireEvent.click(within(bar).getByRole('button', { name: 'Tudo' }));
+  await waitFor(() => expect(spy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }));
+});

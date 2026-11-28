@@ -27,7 +27,7 @@
 
 1. Trocar "Só os nossos", filtros ou perfil com um gênero aberto: volta a "Tudo" e as fileiras reaparecem carregadas com os novos filtros (teste na Task 3).
 2. Gênero sem nenhum filme com os filtros atuais: mensagem com direção, não uma tela vazia (teste na Task 3).
-3. Nota exatamente 8,0 recebe a moldura, e 7,95 não. A nota exibida "8,0" não pode aparecer sem moldura por arredondamento (teste na Task 1: `isPremium` usa o mesmo arredondamento de 1 casa da exibição).
+3. Nota exatamente 8,0 recebe a moldura, e 7,94 não. A nota exibida "8,0" não pode aparecer sem moldura por arredondamento (teste na Task 1: `isPremium` usa o mesmo arredondamento de 1 casa da exibição).
 4. Família não oferece Terror e Casal não oferece Família (teste na Task 1).
 5. Abrir a aba Favoritos com um gênero aberto e voltar: o gênero continua aberto e a barra só aparece em Descobrir (teste na Task 3).
 

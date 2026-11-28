@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BR_SCALE, DEFAULT_FILTERS } from '../../shared/config';
 import type { BrRating, Filters, Meta } from '../../shared/types';
+import { formatScore } from '../format';
 import { clearHouseCode, loadHouseCode } from '../houseCode';
 
 interface Props { filters: Filters; meta: Meta | null; onChange: (f: Filters) => void; onClose: () => void }
@@ -39,7 +40,7 @@ export function SettingsPanel({ filters, meta, onChange, onClose }: Props) {
         </label>
 
         <label className="field">
-          Nota mínima: {filters.minRating.toFixed(1)}
+          Nota mínima: {formatScore(filters.minRating)}
           <input type="range" min={0} max={9} step={0.5} value={filters.minRating}
             onChange={(e) => set({ minRating: Number(e.target.value) })} />
         </label>

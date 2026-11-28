@@ -33,6 +33,7 @@
 @media (min-width: 600px) { :root { --poster-w: 150px; --gutter: 32px; } }
 @media (min-width: 1100px) { :root { --poster-w: 176px; --gutter: 64px; } }
 
+[hidden] { display: none !important; }
 * { box-sizing: border-box; }
 html { background: var(--veludo); }
 html, body { margin: 0; color: var(--marfim); -webkit-font-smoothing: antialiased; }
@@ -122,6 +123,7 @@ h1, h2, .row-title, .hero-title, .greeting { font-family: 'Marcellus', Georgia, 
 .btn-secondary:hover:not(:disabled) { border-color: var(--latao); background: rgba(59, 21, 29, .85); }
 
 /* ---------- Barra de gêneros ---------- */
+.genre-content { scroll-margin-top: calc(var(--topbar-h) + 58px); }
 .genre-bar { position: sticky; top: var(--topbar-h); z-index: 10; margin-top: 20px; display: flex; gap: 6px;
   overflow-x: auto; scrollbar-width: none; padding: 10px var(--gutter);
   background: rgba(28, 8, 12, .9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -291,6 +293,7 @@ h1, h2, .row-title, .hero-title, .greeting { font-family: 'Marcellus', Georgia, 
 .code-error { margin: 0; color: var(--erro); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  [hidden] { display: none !important; }
+*, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .poster-card:hover, .fav-poster:hover, .profile:hover .avatar, .profile:focus-visible .avatar { transform: none !important; }
 }

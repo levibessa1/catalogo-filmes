@@ -56,7 +56,7 @@ export function GenreGrid({ genre, filters, onOpen }: Props) {
   };
 
   return (
-    <section className="genre-grid" aria-label={genre.name}>
+    <section className="genre-grid" aria-label={genre.name} aria-busy={state === 'loading'}>
       <h2>{genre.name}</h2>
       {state === 'error' ? (
         <p className="status">
