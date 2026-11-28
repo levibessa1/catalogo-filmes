@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FavoriteCard, MovieCard } from '../shared/types';
-import { whereToWatch } from './format';
+import { formatScore, isPremium, whereToWatch } from './format';
 
 const HOUSE = [8, 119];
 const p = (id: number, name: string) => ({ id, name, logoPath: null });
@@ -23,4 +23,13 @@ describe('whereToWatch', () => {
     expect(whereToWatch(card({ flatrate: [p(337, 'Disney Plus'), p(8, 'Netflix')] }), HOUSE)).toBe('Na Netflix'));
   it('nome genérico da casa', () =>
     expect(whereToWatch(card({ flatrate: [p(5, 'Max')] }), [5])).toBe('Em Max'));
+});
+
+describe('formatScore e isPremium', () => {
+  it('formatScore usa vírgula', () => { expect(formatScore(8.4)).toBe('8,4'); expect(formatScore(7)).toBe('7,0'); });
+  it('isPremium a partir de 8,0', () => {
+    expect(isPremium(8)).toBe(true); expect(isPremium(8.7)).toBe(true);
+    expect(isPremium(7.9)).toBe(false); expect(isPremium(7.95)).toBe(true); // aparece "8,0" → tem moldura
+    expect(isPremium(7.94)).toBe(false);
+  });
 });

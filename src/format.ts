@@ -1,4 +1,15 @@
+import { PREMIUM_MIN_SCORE } from '../shared/config';
 import type { FavoriteCard, MovieCard, MovieRating } from '../shared/types';
+
+/** Nota com uma casa decimal e vírgula, como no português: 8.4 → "8,4". */
+export function formatScore(v: number): string {
+  return v.toFixed(1).replace('.', ',');
+}
+
+/** Premium quando a nota exibida (arredondada a 1 casa) atinge o mínimo. */
+export function isPremium(v: number): boolean {
+  return Math.round(v * 10) / 10 >= PREMIUM_MIN_SCORE;
+}
 
 export function formatRuntime(min: number | null): string | null {
   if (!min) return null;

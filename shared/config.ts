@@ -19,3 +19,6 @@ export const DEFAULT_FILTERS: Filters = {
   minVotes: 500,
   familyAgeLimit: '12',
 };
+
+/** Nota mínima (escala de 10) para a moldura dourada "premium" do pôster. */
+export const PREMIUM_MIN_SCORE = 8;
