@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { checkSession, logout, onSessionExpired } from './api';
+import { ApiError, checkSession, logout, onSessionExpired } from './api';
 import { LoginScreen } from './components/LoginScreen';
 import { LogoutContext } from './logoutContext';
 import './styles.css';
@@ -14,7 +14,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
     let alive = true;
     checkSession().then(
       () => alive && setState({ status: 'in' }),
-      () => alive && setState({ status: 'out', notice: null }),
+      (e) => {
+        if (!alive) return;
+        // 401 é só "sem sessão"; qualquer outra falha (502, 503, sem conexão) merece aviso.
+        const noSession = e instanceof ApiError && e.status === 401;
+        setState({ status: 'out', notice: noSession ? null : 'Não deu para conferir a sessão. Tente entrar de novo.' });
+      },
     );
     return () => { alive = false; };
   }, []);

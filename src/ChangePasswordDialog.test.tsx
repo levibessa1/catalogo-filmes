@@ -64,7 +64,8 @@ test('botão desabilitado com campo vazio', () => {
 
 test.each([
   ['senha-antiga', 'curta', 'curta', 'A nova senha precisa ter pelo menos 8 caracteres.'],
-  ['senha-antiga', 'x'.repeat(73), 'x'.repeat(73), 'A nova senha pode ter no máximo 72 caracteres.'],
+  ['senha-antiga', 'x'.repeat(73), 'x'.repeat(73), 'A nova senha pode ter no máximo 72 caracteres (letras acentuadas contam como 2).'],
+  ['acentos: 37 × é = 74 bytes', 'é'.repeat(37), 'é'.repeat(37), 'A nova senha pode ter no máximo 72 caracteres (letras acentuadas contam como 2).'],
   ['senha-antiga', 'nova-senha-1', 'nova-senha-2', 'As senhas novas não são iguais.'],
   ['senha-antiga', 'senha-antiga', 'senha-antiga', 'A nova senha precisa ser diferente da atual.'],
 ])('validação no navegador: %s', (cur, next, conf, msg) => {
@@ -73,6 +74,14 @@ test.each([
   fireEvent.click(submitBtn());
   expect(screen.getByText(msg)).toBeTruthy();
   expect(calls).toHaveLength(0);
+});
+
+test('36 letras acentuadas (72 bytes) passam na validação e vão ao servidor', async () => {
+  mount();
+  fill('senha-antiga', 'é'.repeat(36), 'é'.repeat(36));
+  fireEvent.click(submitBtn());
+  await screen.findByRole('status');
+  expect(JSON.parse(calls[0].body).newPassword).toBe('é'.repeat(36));
 });
 
 test('sucesso envia JSON, mostra aviso, limpa campos e não guarda senha', async () => {

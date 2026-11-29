@@ -95,6 +95,26 @@ test('sessão válida pula o login', async () => {
   expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
 });
 
+test('sem sessão (401) não mostra aviso nenhum', async () => {
+  mount();
+  await field();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+test.each([
+  ['502', () => new Response('x', { status: 502 })],
+  ['503', () => Response.json({ error: 'Login não configurado' }, { status: 503 })],
+  ['sem conexão', () => { throw new TypeError('offline'); }],
+])('conferência da sessão falhou (%s): login com aviso', async (_n, answer) => {
+  const real = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+    new URL(String(input), 'http://localhost').pathname === '/api/session' && !init?.method ? answer() : real(input, init),
+  ) as typeof fetch;
+  mount();
+  await field();
+  expect(screen.getByRole('status')).toHaveTextContent('Não deu para conferir a sessão. Tente entrar de novo.');
+});
+
 test('recusa avisa, limpa só a senha, foca nela e continua no login', async () => {
   mount();
   await submit('errada');

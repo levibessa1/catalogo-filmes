@@ -5,7 +5,8 @@ const SUCCESS = 'Senha trocada. Os outros aparelhos vão precisar entrar de novo
 
 function validate(current: string, next: string, confirm: string): string | null {
   if (next.length < 8) return 'A nova senha precisa ter pelo menos 8 caracteres.';
-  if (next.length > 72) return 'A nova senha pode ter no máximo 72 caracteres.';
+  // O bcrypt do Supabase conta bytes UTF-8: letra acentuada ocupa 2.
+  if (new TextEncoder().encode(next).length > 72) return 'A nova senha pode ter no máximo 72 caracteres (letras acentuadas contam como 2).';
   if (next !== confirm) return 'As senhas novas não são iguais.';
   if (next === current) return 'A nova senha precisa ser diferente da atual.';
   return null;
