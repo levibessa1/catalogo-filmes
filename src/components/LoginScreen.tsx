@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, login } from '../api';
+import { IconEye, IconEyeOff } from './Icons';
 
 function messageFor(e: unknown): string {
   const status = e instanceof ApiError ? e.status : undefined;
@@ -14,6 +15,7 @@ function messageFor(e: unknown): string {
 export function LoginScreen({ notice, onSuccess }: { notice: string | null; onSuccess: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -52,16 +54,32 @@ export function LoginScreen({ notice, onSuccess }: { notice: string | null; onSu
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label className="field">
-          Senha
-          <input
-            type="password"
-            autoComplete="current-password"
-            ref={passwordRef}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+        <div className="field">
+          <label htmlFor="login-password">Senha</label>
+          <div className="password-wrap">
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              // Visível, o campo vira texto: sem isso o teclado do celular corrige ou capitaliza a senha.
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              ref={passwordRef}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              aria-label={showPassword ? 'Esconder senha' : 'Mostrar senha'}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+            >
+              {showPassword ? <IconEyeOff /> : <IconEye />}
+            </button>
+          </div>
+        </div>
         {error && <p role="alert" className="code-error">{error}</p>}
         <button type="submit" className="btn-primary" disabled={!ready || sending}>Entrar</button>
       </form>

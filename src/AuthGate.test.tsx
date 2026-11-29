@@ -69,6 +69,29 @@ test('sem sessão: campos de e-mail e senha, e nada do app', async () => {
   expect(screen.queryByText('Quem vai assistir hoje?')).not.toBeInTheDocument();
 });
 
+test('o olho mostra e esconde a senha, sem o teclado alterar o que foi digitado', async () => {
+  mount();
+  const input = await field();
+  const toggle = screen.getByRole('button', { name: 'Mostrar senha' });
+  expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(toggle);
+  expect(input).toHaveAttribute('type', 'text');
+  expect(input).toHaveAttribute('autocapitalize', 'none');
+  expect(input).toHaveAttribute('autocorrect', 'off');
+  expect(input).toHaveAttribute('spellcheck', 'false');
+  const hide = screen.getByRole('button', { name: 'Esconder senha' });
+  expect(hide).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(hide);
+  expect(input).toHaveAttribute('type', 'password');
+});
+
+test('senha visível também entra', async () => {
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Mostrar senha' }));
+  await submit(PASSWORD);
+  await profiles();
+});
+
 test('senha certa leva à escolha entre Família e Casal', async () => {
   mount();
   await submit(PASSWORD);
