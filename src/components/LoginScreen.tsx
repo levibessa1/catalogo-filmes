@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { login } from '../api';
 import { loginMessage, ticketDate, ticketSerial, ticketTime } from '../ticket';
+import { useLanterna } from '../useLanterna';
 import { IconEye, IconEyeOff } from './Icons';
 
 /** Tempo máximo esperando o canhoto cair antes de abrir os perfis (a animação dura 700ms). */
@@ -41,6 +42,8 @@ export function LoginScreen({ notice, onSuccess }: { notice: string | null; onSu
   const [error, setError] = useState<string | null>(null);
   const [serial] = useState(() => ticketSerial());
   const now = useNow();
+  const entrada = useRef<HTMLElement>(null);
+  useLanterna(entrada);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const entered = useRef(false);
@@ -76,7 +79,7 @@ export function LoginScreen({ notice, onSuccess }: { notice: string | null; onSu
   };
 
   return (
-    <main className="gate entrada">
+    <main className="gate entrada" ref={entrada}>
       <div className="entrada-luz" aria-hidden="true" />
       <div className="ingresso" data-state={tearing ? 'rasgando' : undefined}>
         <div className="ingresso-parte ingresso-topo">
