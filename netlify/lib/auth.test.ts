@@ -1,95 +1,131 @@
 import { afterEach, beforeEach } from 'vitest';
-import { checkPassword, createSessionToken, protect, SESSION_SECONDS, verifySessionToken } from './auth';
+import { protect, readTokens, SESSION_SECONDS, sessionCookies } from './auth';
+import { memoryAuth, setAuthProviderForTests, type AuthProvider } from './auth-provider';
 
-const PASSWORD = 'senha-de-teste';
-const SECRET = 's'.repeat(32);
-const NOW = Date.UTC(2026, 0, 1);
+const tokens = { accessToken: 'at-1', refreshToken: 'rt-1' };
 
 beforeEach(() => {
-  process.env.SITE_PASSWORD = PASSWORD;
-  process.env.SESSION_SECRET = SECRET;
+  process.env.SUPABASE_URL = 'https://supabase.test';
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_teste';
 });
 afterEach(() => {
-  delete process.env.SITE_PASSWORD;
-  delete process.env.SESSION_SECRET;
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_PUBLISHABLE_KEY;
+  delete process.env.NETLIFY_DEV;
+  setAuthProviderForTests(null);
 });
 
-describe('checkPassword', () => {
-  test('senha certa', () => expect(checkPassword(PASSWORD)).toBe(true));
-  test.each(['', 'errada', `${PASSWORD} `, PASSWORD.toUpperCase()])('recusa "%s"', (p) => {
-    expect(checkPassword(p)).toBe(false);
+describe('sessionCookies', () => {
+  test('dois cookies HttpOnly, Secure, SameSite=Strict, com prefixo __Host-', () => {
+    const [access, refresh] = sessionCookies(tokens);
+    expect(access).toMatch(/^__Host-sessao=at-1; /);
+    expect(refresh).toMatch(/^__Host-renova=rt-1; /);
+    for (const c of [access, refresh]) {
+      for (const attr of ['Path=/', 'HttpOnly', 'Secure', 'SameSite=Strict', `Max-Age=${SESSION_SECONDS}`]) {
+        expect(c).toContain(attr);
+      }
+    }
   });
-  test('sem SITE_PASSWORD recusa até a senha vazia', () => {
-    delete process.env.SITE_PASSWORD;
-    expect(checkPassword('')).toBe(false);
+
+  test('no netlify dev (http) sem prefixo e sem Secure', () => {
+    process.env.NETLIFY_DEV = 'true';
+    const [access, refresh] = sessionCookies(tokens);
+    expect(access).toMatch(/^sessao=at-1; /);
+    expect(refresh).toMatch(/^renova=rt-1; /);
+    expect(access).not.toContain('Secure');
+    expect(refresh).not.toContain('Secure');
+  });
+
+  test('null apaga os dois', () => {
+    const [access, refresh] = sessionCookies(null);
+    expect(access).toMatch(/^__Host-sessao=; .*Max-Age=0/);
+    expect(refresh).toMatch(/^__Host-renova=; .*Max-Age=0/);
   });
 });
 
-describe('token de sessão', () => {
-  test('vale até expirar', () => {
-    const token = createSessionToken(NOW);
-    expect(verifySessionToken(token, NOW)).toBe(true);
-    expect(verifySessionToken(token, NOW + SESSION_SECONDS * 1000 - 1000)).toBe(true);
-    expect(verifySessionToken(token, NOW + SESSION_SECONDS * 1000)).toBe(false);
-  });
-
-  test('não carrega a senha nem o segredo', () => {
-    const token = createSessionToken(NOW);
-    expect(token).not.toContain(PASSWORD);
-    expect(token).not.toContain(SECRET);
-  });
-
-  test('validade adulterada é recusada', () => {
-    const [exp, mac] = createSessionToken(NOW).split('.');
-    expect(verifySessionToken(`${Number(exp) + 9999}.${mac}`, NOW)).toBe(false);
-  });
-
-  test.each(['', 'abc', '.', '123.', 'x.y.z'])('lixo "%s" é recusado', (t) => {
-    expect(verifySessionToken(t, NOW)).toBe(false);
-  });
-
-  test('trocar a senha derruba as sessões antigas', () => {
-    const token = createSessionToken(NOW);
-    process.env.SITE_PASSWORD = 'outra-senha';
-    expect(verifySessionToken(token, NOW)).toBe(false);
-  });
-
-  test('trocar o segredo derruba as sessões antigas', () => {
-    const token = createSessionToken(NOW);
-    process.env.SESSION_SECRET = 'z'.repeat(32);
-    expect(verifySessionToken(token, NOW)).toBe(false);
-  });
-
-  test('segredo curto não vale', () => {
-    process.env.SESSION_SECRET = 'curto';
-    expect(() => createSessionToken(NOW)).toThrow();
-  });
+test('readTokens lê os dois cookies no meio de outros', () => {
+  const req = new Request('https://site.test/', { headers: { cookie: 'a=1; __Host-sessao=x; b=2; __Host-renova=y' } });
+  expect(readTokens(req)).toEqual({ accessToken: 'x', refreshToken: 'y' });
+  expect(readTokens(new Request('https://site.test/'))).toEqual({ accessToken: '', refreshToken: '' });
 });
 
 describe('protect', () => {
-  const handler = protect(async () => Response.json({ segredo: true }));
+  let auth: AuthProvider;
+  let seen: { email?: string; accessToken?: string };
+  const handler = protect(async (_req, _ctx, session) => {
+    seen = { email: session.user.email, accessToken: session.accessToken };
+    return Response.json({ segredo: true });
+  });
   const call = (cookie?: string) =>
     handler(new Request('https://site.test/api/x', { headers: cookie ? { cookie } : {} }), {} as never);
+  const cookieOf = (t: { accessToken: string; refreshToken: string }) =>
+    `__Host-sessao=${t.accessToken}; __Host-renova=${t.refreshToken}`;
+  const setCookies = (res: Response) => res.headers.getSetCookie();
 
-  test('sem cookie → 401 com code "session" e sem rodar o conteúdo', async () => {
-    const res = await call();
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: 'Entre com a senha para continuar', code: 'session' });
+  beforeEach(async () => {
+    seen = {};
+    auth = memoryAuth({ 'a@casa.br': 'senha-de-teste' });
+    setAuthProviderForTests(auth);
   });
 
-  test('cookie inválido → 401', async () => {
-    expect((await call('__Host-sessao=falso')).status).toBe(401);
-  });
-
-  test('cookie válido, no meio de outros → passa, sem cache compartilhado', async () => {
-    const res = await call(`a=1; __Host-sessao=${createSessionToken(Date.now())}; b=2`);
+  test('access válido → roda com a sessão, sem Set-Cookie, sem cache compartilhado', async () => {
+    const t = (await auth.signIn('a@casa.br', 'senha-de-teste'))!;
+    const res = await call(cookieOf(t));
     expect(res.status).toBe(200);
+    expect(seen).toEqual({ email: 'a@casa.br', accessToken: t.accessToken });
+    expect(setCookies(res)).toEqual([]);
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
-  test.each(['SITE_PASSWORD', 'SESSION_SECRET'])('sem %s no servidor → 503 (fecha, não abre)', async (name) => {
-    const token = createSessionToken(Date.now());
+  test('access inválido e refresh válido → renova: handler com access novo e dois Set-Cookie', async () => {
+    const t = (await auth.signIn('a@casa.br', 'senha-de-teste'))!;
+    const res = await call(cookieOf({ accessToken: 'vencido', refreshToken: t.refreshToken }));
+    expect(res.status).toBe(200);
+    expect(seen.accessToken).not.toBe(t.accessToken);
+    expect(seen.accessToken).toMatch(/^at-/);
+    const cookies = setCookies(res);
+    expect(cookies).toHaveLength(2);
+    expect(cookies[0]).toContain(`__Host-sessao=${seen.accessToken}`);
+    expect(cookies[1]).toMatch(/^__Host-renova=rt-/);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  test('duas chamadas em paralelo com o mesmo refresh → as duas passam', async () => {
+    const t = (await auth.signIn('a@casa.br', 'senha-de-teste'))!;
+    const cookie = cookieOf({ accessToken: 'vencido', refreshToken: t.refreshToken });
+    const [r1, r2] = await Promise.all([call(cookie), call(cookie)]);
+    expect([r1.status, r2.status]).toEqual([200, 200]);
+  });
+
+  test('access e refresh inválidos → 401 session e apaga os dois cookies', async () => {
+    const res = await call(cookieOf({ accessToken: 'falso', refreshToken: 'falso' }));
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('session');
+    const cookies = setCookies(res);
+    expect(cookies).toHaveLength(2);
+    for (const c of cookies) expect(c).toContain('Max-Age=0');
+  });
+
+  test('sem cookies → 401 session, sem rodar o conteúdo', async () => {
+    const res = await call();
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('session');
+    expect(seen).toEqual({});
+  });
+
+  test.each(['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY'])('sem %s no servidor → 503 (fecha, não abre)', async (name) => {
+    const t = (await auth.signIn('a@casa.br', 'senha-de-teste'))!;
     delete process.env[name];
-    expect((await call(`__Host-sessao=${token}`)).status).toBe(503);
+    expect((await call(cookieOf(t))).status).toBe(503);
+  });
+
+  test('provedor fora do ar → 502, sem tratar como deslogado nem apagar cookies', async () => {
+    setAuthProviderForTests({ ...auth, verify: async () => { throw new Error('supabase fora'); } });
+    const res = await call(cookieOf(tokens));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Não deu para falar com o servidor de login' });
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(setCookies(res)).toEqual([]);
+    expect(seen).toEqual({});
   });
 });

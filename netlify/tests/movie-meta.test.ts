@@ -22,7 +22,7 @@ const movieJson = (videos: { site: string; type: string; key: string; iso_639_1:
   videos: { results: videos },
 });
 
-const movieReq = (id: string) => new Request(`http://localhost/api/movie/${id}?house=8`, { headers: signIn() });
+const movieReq = async (id: string) => new Request(`http://localhost/api/movie/${id}?house=8`, { headers: await signIn() });
 const ctx = (id: string) => ({ params: { id } }) as never;
 
 beforeEach(() => { process.env.TMDB_TOKEN = 't'; clearCache(); });
@@ -34,7 +34,7 @@ describe('/api/movie/:id', () => {
       { site: 'YouTube', type: 'Trailer', key: 'EN1', iso_639_1: 'en' },
       { site: 'YouTube', type: 'Trailer', key: 'PT1', iso_639_1: 'pt' },
     ])));
-    const res = await movie(movieReq('10'), ctx('10'));
+    const res = await movie(await movieReq('10'), ctx('10'));
     const body = await res.json();
     expect(res.status).toBe(200);
     expect(body).toMatchObject({
@@ -51,17 +51,17 @@ describe('/api/movie/:id', () => {
 
   test('sem trailer do YouTube => null; teaser não conta', async () => {
     mockFetch(() => Response.json(movieJson([{ site: 'YouTube', type: 'Teaser', key: 'T', iso_639_1: 'pt' }])));
-    expect((await (await movie(movieReq('10'), ctx('10'))).json()).trailerUrl).toBeNull();
+    expect((await (await movie(await movieReq('10'), ctx('10'))).json()).trailerUrl).toBeNull();
   });
 
   test('id inválido => 400', async () => {
     mockFetch(() => Response.json({}));
-    expect((await movie(movieReq('abc'), ctx('abc'))).status).toBe(400);
+    expect((await movie(await movieReq('abc'), ctx('abc'))).status).toBe(400);
   });
 
   test('TMDB 404 => 404', async () => {
     mockFetch(() => new Response('{}', { status: 404 }));
-    expect((await movie(movieReq('999'), ctx('999'))).status).toBe(404);
+    expect((await movie(await movieReq('999'), ctx('999'))).status).toBe(404);
   });
 });
 
@@ -77,7 +77,7 @@ describe('/api/meta', () => {
       }
       return Response.json({ genres: [{ id: 16, name: 'Animação' }] });
     });
-    const body = await (await meta(new Request('http://localhost/api/meta', { headers: signIn() }), {} as never)).json();
+    const body = await (await meta(new Request('http://localhost/api/meta', { headers: await signIn() }), {} as never)).json();
     expect(body).toEqual({
       providers: [{ id: 8, name: 'Netflix', logoPath: '/n.png' }, { id: 119, name: 'Prime Video', logoPath: '/a.png' }],
       genres: [{ id: 16, name: 'Animação' }],

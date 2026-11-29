@@ -1,54 +1,34 @@
-import { createHmac } from 'node:crypto';
 import type { Context } from '@netlify/functions';
-import { sameSecret } from './secrets';
+import { authConfigured, getAuthProvider, type Session, type Tokens } from './auth-provider';
 
-/** Duração da sessão: 7 dias. */
+/** Duração dos cookies: 7 dias. */
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
-const MIN_SECRET_LENGTH = 32;
 const NO_STORE = 'private, no-store';
-
-export function authConfigured(): boolean {
-  return Boolean(process.env.SITE_PASSWORD) && (process.env.SESSION_SECRET?.length ?? 0) >= MIN_SECRET_LENGTH;
-}
-
-export function checkPassword(received: string): boolean {
-  const expected = process.env.SITE_PASSWORD;
-  return Boolean(expected) && sameSecret(expected!, received);
-}
-
-/** A senha entra na chave: trocar SITE_PASSWORD ou SESSION_SECRET encerra todas as sessões. */
-function sign(expiresAt: string): string {
-  if (!authConfigured()) throw new Error('Login não configurado');
-  const key = createHmac('sha256', process.env.SESSION_SECRET!).update(process.env.SITE_PASSWORD!).digest();
-  return createHmac('sha256', key).update(expiresAt).digest('base64url');
-}
-
-/** `<expira em segundos>.<assinatura>` — sem estado no servidor. */
-export function createSessionToken(now: number): string {
-  const expiresAt = String(Math.floor(now / 1000) + SESSION_SECONDS);
-  return `${expiresAt}.${sign(expiresAt)}`;
-}
-
-export function verifySessionToken(token: string, now: number): boolean {
-  const match = /^(\d+)\.([\w-]+)$/.exec(token);
-  if (!match || !authConfigured()) return false;
-  const [, expiresAt, mac] = match;
-  return sameSecret(sign(expiresAt), mac) && Number(expiresAt) * 1000 > now;
-}
 
 /** No `netlify dev` o site é http (inclusive no celular pela rede local), onde cookie Secure não grava. */
 const isLocalDev = () => process.env.NETLIFY_DEV === 'true';
-const cookieName = () => (isLocalDev() ? 'sessao' : '__Host-sessao');
+const prefix = () => (isLocalDev() ? '' : '__Host-');
+const accessName = () => `${prefix()}sessao`;
+const refreshName = () => `${prefix()}renova`;
 
-export function sessionCookie(token: string, maxAge: number = SESSION_SECONDS): string {
+function cookie(name: string, value: string, maxAge: number): string {
   const secure = isLocalDev() ? '' : ' Secure;';
-  return `${cookieName()}=${token}; Path=/; HttpOnly;${secure} SameSite=Strict; Max-Age=${maxAge}`;
+  return `${name}=${value}; Path=/; HttpOnly;${secure} SameSite=Strict; Max-Age=${maxAge}`;
 }
 
-function readCookie(req: Request): string {
-  const prefix = `${cookieName()}=`;
-  const pair = (req.headers.get('cookie') ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(prefix));
-  return pair?.slice(prefix.length) ?? '';
+/** Os dois cookies da sessão; `null` apaga ambos. */
+export function sessionCookies(tokens: Tokens | null): string[] {
+  const maxAge = tokens ? SESSION_SECONDS : 0;
+  return [
+    cookie(accessName(), tokens?.accessToken ?? '', maxAge),
+    cookie(refreshName(), tokens?.refreshToken ?? '', maxAge),
+  ];
+}
+
+export function readTokens(req: Request): { accessToken: string; refreshToken: string } {
+  const pairs = (req.headers.get('cookie') ?? '').split(';').map((c) => c.trim());
+  const read = (name: string) => pairs.find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1) ?? '';
+  return { accessToken: read(accessName()), refreshToken: read(refreshName()) };
 }
 
 export const reply = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -56,22 +36,63 @@ export const reply = (body: unknown, status = 200, headers: Record<string, strin
 
 export const notConfigured = () => reply({ error: 'Login não configurado no servidor' }, 503);
 
-/** Devolve a resposta de recusa, ou null se a sessão vale. */
-export function denyWithoutSession(req: Request): Response | null {
-  if (!authConfigured()) return notConfigured();
-  if (verifySessionToken(readCookie(req), Date.now())) return null;
-  return reply({ error: 'Entre com a senha para continuar', code: 'session' }, 401);
+const authDown = () => reply({ error: 'Não deu para falar com o servidor de login' }, 502);
+
+function withCookies(res: Response, setCookies: string[]): Response {
+  for (const c of setCookies) res.headers.append('Set-Cookie', c);
+  return res;
 }
 
-type Handler = (req: Request, context: Context) => Promise<Response>;
+/**
+ * Sessão válida pelo access token; se ele expirou, renova pelo refresh token
+ * (e devolve os cookies novos). null = não há sessão. Lança se o provedor cair.
+ */
+export async function resolveSession(req: Request): Promise<{ session: Session; setCookies: string[] } | null> {
+  const { accessToken, refreshToken } = readTokens(req);
+  const auth = getAuthProvider();
+  if (accessToken) {
+    const user = await auth.verify(accessToken);
+    if (user) return { session: { user, accessToken }, setCookies: [] };
+  }
+  if (!refreshToken) return null;
+  const fresh = await auth.refresh(refreshToken);
+  if (!fresh) return null;
+  const user = await auth.verify(fresh.accessToken);
+  if (!user) return null;
+  return { session: { user, accessToken: fresh.accessToken }, setCookies: sessionCookies(fresh) };
+}
 
-/** Só roda o handler com sessão válida, e impede cache compartilhado da resposta. */
-export function protect(handler: Handler): Handler {
+type Outcome = { deny: Response } | { session: Session; setCookies: string[] };
+
+async function authenticate(req: Request): Promise<Outcome> {
+  if (!authConfigured()) return { deny: notConfigured() };
+  try {
+    const found = await resolveSession(req);
+    if (found) return found;
+  } catch {
+    // Provedor fora do ar: não é "deslogado", então os cookies ficam como estão.
+    return { deny: authDown() };
+  }
+  const { accessToken, refreshToken } = readTokens(req);
+  const deny = reply({ error: 'Entre com e-mail e senha para continuar', code: 'session' }, 401);
+  return { deny: accessToken || refreshToken ? withCookies(deny, sessionCookies(null)) : deny };
+}
+
+/** Devolve a resposta de recusa, ou null se a sessão vale. */
+export async function denyWithoutSession(req: Request): Promise<Response | null> {
+  const out = await authenticate(req);
+  return 'deny' in out ? out.deny : null;
+}
+
+type Handler = (req: Request, context: Context, session: Session) => Promise<Response>;
+
+/** Só roda o handler com sessão válida, renova os cookies se preciso e impede cache compartilhado. */
+export function protect(handler: Handler): (req: Request, context: Context) => Promise<Response> {
   return async (req, context) => {
-    const denied = denyWithoutSession(req);
-    if (denied) return denied;
-    const res = await handler(req, context);
+    const out = await authenticate(req);
+    if ('deny' in out) return out.deny;
+    const res = await handler(req, context, out.session);
     res.headers.set('Cache-Control', NO_STORE);
-    return res;
+    return withCookies(res, out.setCookies);
   };
 }

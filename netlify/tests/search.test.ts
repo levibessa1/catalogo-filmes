@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const get = (q: string) => search(new Request(`http://localhost/api/search${q}`, { headers: signIn() }), {} as never);
+const get = async (q: string) => search(new Request(`http://localhost/api/search${q}`, { headers: await signIn() }), {} as never);
 const ids = async (res: Response) => (await res.json()).results.map((r: { id: number }) => r.id);
 
 describe('GET /api/search', () => {

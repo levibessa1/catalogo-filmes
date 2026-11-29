@@ -22,11 +22,11 @@ function mockFetch() {
   }) as typeof fetch;
 }
 
-const call = (method: string, mode: string, id: string, opts: { code?: string | null; query?: string } = {}) => {
+const call = async (method: string, mode: string, id: string, opts: { code?: string | null; query?: string } = {}) => {
   const code = opts.code === undefined ? CODE : opts.code;
   const req = new Request(`http://localhost/api/favorites/${mode}/${id}${opts.query ?? ''}`, {
     method,
-    headers: { ...signIn(), ...(code === null ? {} : { 'X-House-Code': code }) },
+    headers: { ...(await signIn()), ...(code === null ? {} : { 'X-House-Code': code }) },
   });
   return favorites(req, { params: { mode, id } } as never);
 };
@@ -149,7 +149,7 @@ describe('falhas do store (Blobs)', () => {
   test('GET: list rejeitando → 502 "Falha ao acessar os favoritos"', async () => {
     setFavoritesStoreForTests(broken({ list: async () => { throw new Error('blobs fora'); } }));
     const res = await favorites(
-      new Request('http://localhost/api/favorites?mode=casal', { headers: signIn() }),
+      new Request('http://localhost/api/favorites?mode=casal', { headers: await signIn() }),
       { params: {} } as never,
     );
     expect(res.status).toBe(502);
@@ -174,10 +174,10 @@ describe('falhas do store (Blobs)', () => {
 describe('GET /api/favorites', () => {
   const rec = (id: number, addedAt: string, rating: FavoriteRecord['rating'] = { value: 'L', source: 'BR' }): FavoriteRecord =>
     ({ id, title: `Filme ${id}`, year: 2000, posterPath: '/s.jpg', backdropPath: null, rating, addedAt });
-  const list = (query = '?mode=casal', opts: { code?: string | null } = {}) => {
+  const list = async (query = '?mode=casal', opts: { code?: string | null } = {}) => {
     const code = opts.code === undefined ? CODE : opts.code;
     return favorites(
-      new Request(`http://localhost/api/favorites${query}`, { headers: { ...signIn(), ...(code === null ? {} : { 'X-House-Code': code }) } }),
+      new Request(`http://localhost/api/favorites${query}`, { headers: { ...(await signIn()), ...(code === null ? {} : { 'X-House-Code': code }) } }),
       { params: {} } as never,
     );
   };

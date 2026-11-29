@@ -59,7 +59,8 @@ function supabaseAuth(): AuthProvider {
     async verify(accessToken) {
       const { data, error } = await supabaseFor().auth.getClaims(accessToken);
       if (error) {
-        if (isAuthRetryableFetchError(error)) throw error;
+        // Só "inválido" vira null; falha de infraestrutura (rede/5xx) lança.
+        if (isAuthRetryableFetchError(error) || ((error as { status?: number }).status ?? 0) >= 500) throw error;
         return null;
       }
       const claims = data?.claims;
