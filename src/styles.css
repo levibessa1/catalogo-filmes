@@ -132,8 +132,8 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 /* Título em dourado estampado; o reflexo (--brilho) corre conforme a lanterna. */
 .gate .ingresso-nome { margin: 4px 0 0; font-size: 25px; line-height: 1.1; letter-spacing: .01em; color: transparent;
   background:
-    linear-gradient(105deg, transparent 44%, rgba(255, 252, 240, .9) 49.5%, rgba(255, 240, 200, .55) 51%, transparent 56%) var(--brilho) 0 / 300% 100% no-repeat,
-    linear-gradient(100deg, #6e4a18 0%, #b8893a 18%, #7a521c 32%, #d0a650 46%, #7a521c 60%, #c99a45 76%, #6e4a18 100%) var(--brilho) 0 / 300% 100%;
+    linear-gradient(105deg, transparent 44%, rgba(255, 252, 240, .9) 49.5%, rgba(255, 240, 200, .55) 51%, transparent 56%) var(--brilho, 100%) 0 / 300% 100% no-repeat,
+    linear-gradient(100deg, #6e4a18 0%, #b8893a 18%, #7a521c 32%, #d0a650 46%, #7a521c 60%, #c99a45 76%, #6e4a18 100%) var(--brilho, 100%) 0 / 300% 100%;
   -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 1px 0 rgba(255, 250, 235, .8)) drop-shadow(0 -1px 0 rgba(90, 50, 10, .25));
   transition: --brilho 120ms linear; }
@@ -141,6 +141,8 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 /* Celular: sem mouse, um reflexo passa devagar de tempos em tempos. */
 @media (hover: none) { .gate .ingresso-nome { animation: varredura 7s ease-in-out infinite; } }
 @keyframes varredura { 0%, 60% { --brilho: 110%; } 85%, 100% { --brilho: -10%; } }
+/* Reduzir movimento: o reflexo não acompanha o mouse; o título fica dourado e parado. */
+@media (prefers-reduced-motion: reduce) { .gate .ingresso-nome { --brilho: 100%; } }
 .ingresso-dados { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 10px 0 0; text-align: left; }
 .ingresso-dados dt { font-size: 8.5px; letter-spacing: .16em; color: #8a6226; }
 .ingresso-dados dd { margin: 0; font-size: 12px; letter-spacing: .06em; color: #6a1322; }
@@ -149,6 +151,8 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .ingresso-campo input { width: 100%; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 1.5px solid rgba(106, 19, 34, .45); border-radius: 0;
   background: transparent; color: #3a1119; font: 16px 'Courier Prime', 'Courier New', monospace; letter-spacing: 0; text-transform: none; outline: none;
   transition: background var(--ease), border-color var(--ease); }
+/* Mesmo peso que a regra acima e vem depois: a senha não corre por baixo do olho. */
+.ingresso .password-wrap input { padding-right: 52px; }
 .ingresso-campo input:focus-visible { border-bottom-color: #6a1322; box-shadow: 0 1.5px 0 #6a1322; background: rgba(106, 19, 34, .05); }
 /* Preenchimento automático: o papel continua papel. */
 .ingresso-campo input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #f4e8d0 inset; -webkit-text-fill-color: #3a1119; caret-color: #3a1119; }
