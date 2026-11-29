@@ -69,12 +69,110 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .gate-exit .link-btn { min-height: 44px; padding: 0 16px; }
 
 /* ---------- Login ---------- */
-.login { display: grid; gap: 16px; width: min(320px, 100%); margin: 0 auto; text-align: left; }
 .password-wrap { position: relative; display: grid; }
 .password-wrap input { padding-right: 52px; }
 .password-toggle { position: absolute; top: 0; right: 0; width: 48px; height: 100%; min-height: 44px; display: grid; place-items: center;
   background: none; border: 0; border-radius: 0 12px 12px 0; color: var(--marfim-suave); font-size: 1.25rem; transition: color var(--ease); }
 .password-toggle:hover, .password-toggle:focus-visible { color: var(--marfim); }
+
+/* ---------- Login: o ingresso premium ---------- */
+/* Em repouso (100%) o reflexo fica fora do título; ele só passa quando a luz cruza o centro. */
+@property --brilho { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
+.entrada { position: relative; isolation: isolate; overflow: clip; gap: 0; grid-template-columns: min(300px, 100%); }
+/* A lanterna do lanterninha: atrás do ingresso, segue o mouse (useLanterna); sem mouse na janela, enfraquece. */
+.entrada-luz { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .55; transition: opacity 400ms ease;
+  background: radial-gradient(circle 220px at var(--luz-x, 50%) var(--luz-y, 45%), rgba(255, 196, 92, .16) 0%, rgba(255, 176, 70, .072) 40%, transparent 72%); }
+.entrada[data-lanterna='ativa'] .entrada-luz { opacity: 1; }
+/* Celular: luz parada atrás do ingresso. */
+@media (hover: none) { .entrada-luz { opacity: 1; } }
+
+.ingresso { --papel-grao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --papel: linear-gradient(180deg, #f4e8d0, #efdfc2);
+  --furo: 10px;
+  width: 100%; position: relative; text-align: left; color: #3a1119;
+  /* contorno dourado que acompanha as meias-luas + sombra */
+  filter: drop-shadow(1.5px 0 0 var(--latao)) drop-shadow(-1.5px 0 0 var(--latao)) drop-shadow(0 1.5px 0 var(--latao)) drop-shadow(0 -1.5px 0 var(--latao))
+    drop-shadow(0 14px 22px rgba(0, 0, 0, .5)); }
+.ingresso-parte { position: relative; background: var(--papel-grao), var(--papel); box-shadow: inset 0 0 28px rgba(180, 140, 70, .28); }
+/* filete duplo impresso */
+.ingresso-parte::before, .ingresso-parte::after { content: ''; position: absolute; pointer-events: none; border: 1px solid rgba(168, 119, 46, .7); }
+.ingresso-parte::after { border-color: rgba(168, 119, 46, .35); }
+.ingresso-topo { padding: 22px 26px 14px; text-align: center; border-radius: 10px 10px 0 0;
+  background:
+    repeating-radial-gradient(circle at 50% 120%, transparent 0 6px, rgba(168, 119, 46, .09) 6px 7px),
+    repeating-radial-gradient(circle at 20% -40%, transparent 0 9px, rgba(106, 19, 34, .04) 9px 10px),
+    var(--papel-grao), var(--papel);
+  -webkit-mask: radial-gradient(circle var(--furo) at 0 calc(100% + 3px), transparent 97%, #000), radial-gradient(circle var(--furo) at 100% calc(100% + 3px), transparent 97%, #000);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle var(--furo) at 0 calc(100% + 3px), transparent 97%, #000), radial-gradient(circle var(--furo) at 100% calc(100% + 3px), transparent 97%, #000);
+  mask-composite: intersect; }
+.ingresso-topo::before { inset: 8px 8px 0; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.ingresso-topo::after { inset: 11px 11px 0; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.ingresso-picote { height: 6px; padding: 0 14px;
+  background: radial-gradient(circle 2px at 4px 3px, var(--veludo) 95%, transparent) 0 0 / 9px 6px repeat-x content-box, var(--papel-grao), var(--papel);
+  -webkit-mask: linear-gradient(90deg, transparent var(--furo), #000 var(--furo) calc(100% - var(--furo)), transparent calc(100% - var(--furo)));
+  mask: linear-gradient(90deg, transparent var(--furo), #000 var(--furo) calc(100% - var(--furo)), transparent calc(100% - var(--furo))); }
+.ingresso-corpo { display: grid; gap: 12px; padding: 14px 26px 18px; border-radius: 0 0 10px 10px; transform-origin: 20% 0;
+  -webkit-mask: radial-gradient(circle var(--furo) at 0 -3px, transparent 97%, #000), radial-gradient(circle var(--furo) at 100% -3px, transparent 97%, #000);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle var(--furo) at 0 -3px, transparent 97%, #000), radial-gradient(circle var(--furo) at 100% -3px, transparent 97%, #000);
+  mask-composite: intersect; }
+.ingresso-corpo::before { inset: 0 8px 8px; border-top: 0; border-radius: 0 0 6px 6px; }
+.ingresso-corpo::after { inset: 0 11px 11px; border-top: 0; border-radius: 0 0 4px 4px; }
+.ingresso-canto { position: absolute; width: 22px; height: 22px; color: #a8772e; pointer-events: none; }
+.ingresso-canto svg { width: 100%; height: 100%; display: block; }
+.ingresso-canto.a { top: 14px; left: 14px; }
+.ingresso-canto.b { top: 14px; right: 14px; transform: scaleX(-1); }
+.ingresso-canto.c { bottom: 14px; left: 14px; transform: scaleY(-1); }
+.ingresso-canto.d { bottom: 14px; right: 14px; transform: scale(-1); }
+
+.ingresso-adm, .ingresso-dados, .ingresso-campo, .ingresso-carimbo, .ingresso-rodape, .ingresso-micro {
+  font-family: 'Oswald', 'Arial Narrow', sans-serif; font-weight: 500; text-transform: uppercase; }
+.ingresso-adm { margin: 0; font-size: 11px; letter-spacing: .3em; color: #9b1b2e; }
+/* Título em dourado estampado; o reflexo (--brilho) corre conforme a lanterna. */
+.gate .ingresso-nome { margin: 4px 0 0; font-size: 25px; line-height: 1.1; letter-spacing: .01em; color: transparent;
+  background:
+    linear-gradient(105deg, transparent 44%, rgba(255, 252, 240, .9) 49.5%, rgba(255, 240, 200, .55) 51%, transparent 56%) var(--brilho) 0 / 300% 100% no-repeat,
+    linear-gradient(100deg, #6e4a18 0%, #b8893a 18%, #7a521c 32%, #d0a650 46%, #7a521c 60%, #c99a45 76%, #6e4a18 100%) var(--brilho) 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 1px 0 rgba(255, 250, 235, .8)) drop-shadow(0 -1px 0 rgba(90, 50, 10, .25));
+  transition: --brilho 120ms linear; }
+.ingresso-nome span { display: block; }
+/* Celular: sem mouse, um reflexo passa devagar de tempos em tempos. */
+@media (hover: none) { .gate .ingresso-nome { animation: varredura 7s ease-in-out infinite; } }
+@keyframes varredura { 0%, 60% { --brilho: 110%; } 85%, 100% { --brilho: -10%; } }
+.ingresso-dados { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 10px 0 0; text-align: left; }
+.ingresso-dados dt { font-size: 8.5px; letter-spacing: .16em; color: #8a6226; }
+.ingresso-dados dd { margin: 0; font-size: 12px; letter-spacing: .06em; color: #6a1322; }
+
+.ingresso-campo { display: grid; gap: 2px; font-size: 11px; letter-spacing: .2em; color: #6a1322; }
+.ingresso-campo input { width: 100%; min-height: 44px; padding: 0 2px; border: 0; border-bottom: 1.5px solid rgba(106, 19, 34, .45); border-radius: 0;
+  background: transparent; color: #3a1119; font: 16px 'Courier Prime', 'Courier New', monospace; letter-spacing: 0; text-transform: none; outline: none;
+  transition: background var(--ease), border-color var(--ease); }
+.ingresso-campo input:focus-visible { border-bottom-color: #6a1322; box-shadow: 0 1.5px 0 #6a1322; background: rgba(106, 19, 34, .05); }
+/* Preenchimento automático: o papel continua papel. */
+.ingresso-campo input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #f4e8d0 inset; -webkit-text-fill-color: #3a1119; caret-color: #3a1119; }
+.ingresso .password-toggle { color: #8a6226; border-radius: 0; }
+.ingresso .password-toggle:hover, .ingresso .password-toggle:focus-visible { color: #6a1322; }
+.ingresso-aviso { margin: 0; padding: 8px 10px; font-size: 13px; color: #6a1322; background: rgba(106, 19, 34, .06); border-left: 2px solid #9b1b2e; }
+.ingresso-erro { margin: 0; font-size: 13.5px; font-weight: 700; color: #9b1b2e; }
+.ingresso-carimbo { margin-top: 4px; width: 100%; min-height: 46px; border: 0; border-radius: 4px; background: #6a1322; color: #f3e7cf;
+  font-size: 14px; letter-spacing: .18em; box-shadow: inset 0 0 0 2px #6a1322, inset 0 0 0 3.5px rgba(243, 231, 207, .55); transition: background var(--ease); }
+.ingresso-carimbo:hover:not(:disabled) { background: #7d1829; }
+.ingresso-carimbo:focus-visible { outline: 2px solid #6a1322; outline-offset: 3px; }
+.ingresso-carimbo:disabled { opacity: .72; }
+.ingresso-rodape { display: grid; grid-template-columns: 1fr auto; font-size: 9px; letter-spacing: .14em; color: #8a6226; }
+.ingresso-serie { grid-column: 2; grid-row: 1 / span 2; align-self: end; font: 13px 'Courier Prime', 'Courier New', monospace; letter-spacing: .08em;
+  text-transform: none; color: #9b1b2e; }
+.ingresso-micro { margin: 0; font-size: 5.5px; letter-spacing: .25em; color: rgba(138, 98, 38, .7); white-space: nowrap; overflow: hidden; text-align: center; }
+
+/* Login certo: o canhoto se solta no picote e cai. Com "reduzir movimento", o app entra direto (LoginScreen). */
+.ingresso[data-state='rasgando'] .ingresso-corpo { animation: canhoto-cai 700ms cubic-bezier(.5, 0, .75, 0) forwards; }
+@keyframes canhoto-cai {
+  from { transform: none; opacity: 1; }
+  70% { opacity: 1; }
+  to { transform: translateY(110vh) rotate(8deg); opacity: 0; }
+}
 
 /* ---------- Cabeçalho ---------- */
 .topbar { position: fixed; inset: 0 0 auto; z-index: 20; padding: calc(12px + var(--safe-top)) var(--gutter) 8px; min-height: calc(64px + var(--safe-top));
