@@ -88,6 +88,9 @@ export function protect(handler: Handler): (req: Request, context: Context) => P
     if ('deny' in out) return out.deny;
     const res = await handler(req, context, out.session);
     res.headers.set('Cache-Control', NO_STORE);
+    // Cookies que o próprio handler definiu (ex.: troca de senha) valem mais que os da renovação:
+    // o navegador guarda o último por nome, e a renovação é da sessão antiga.
+    if (res.headers.getSetCookie().length > 0) return res;
     return withCookies(res, out.setCookies);
   };
 }

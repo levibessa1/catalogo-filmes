@@ -1,5 +1,5 @@
 import { afterEach, beforeEach } from 'vitest';
-import { protect, readTokens, SESSION_SECONDS, sessionCookies } from './auth';
+import { protect, readTokens, SESSION_SECONDS, sessionCookies, withCookies } from './auth';
 import { memoryAuth, setAuthProviderForTests, type AuthProvider } from './auth-provider';
 
 const tokens = { accessToken: 'at-1', refreshToken: 'rt-1' };
@@ -66,6 +66,16 @@ describe('protect', () => {
     seen = {};
     auth = memoryAuth({ 'a@casa.br': 'senha-de-teste' });
     setAuthProviderForTests(auth);
+  });
+
+  test('cookies definidos pelo handler vencem os da renovação', async () => {
+    const t = (await auth.signIn('a@casa.br', 'senha-de-teste'))!;
+    const own = protect(async () => withCookies(Response.json({}), ['__Host-sessao=novo; Path=/']));
+    const res = await own(
+      new Request('https://site.test/api/x', { headers: { cookie: `__Host-sessao=ruim; __Host-renova=${t.refreshToken}` } }),
+      {} as never,
+    );
+    expect(setCookies(res)).toEqual(['__Host-sessao=novo; Path=/']);
   });
 
   test('access válido → roda com a sessão, sem Set-Cookie, sem cache compartilhado', async () => {

@@ -56,6 +56,16 @@ describe('POST /api/password', () => {
     expect(await sessionStatus(cookieHeader(res))).toBe(200);
   });
 
+  test('access expirado + refresh válido: os cookies da nova sessão prevalecem sobre os da renovação', async () => {
+    const { a, b } = await twoSessions();
+    const refresh = a.match(/__Host-renova=([^;]+)/)![1];
+    const res = await call({ currentPassword: OLD, newPassword: NEW }, `__Host-sessao=expirado; __Host-renova=${refresh}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()).toHaveLength(2);
+    expect(await sessionStatus(cookieHeader(res))).toBe(200);
+    expect(await sessionStatus(b)).toBe(401);
+  });
+
   test('sucesso mesmo se encerrar as outras sessões falhar', async () => {
     const { a } = await twoSessions();
     wrap({ signOut: async () => { throw new Error('fora'); } });
