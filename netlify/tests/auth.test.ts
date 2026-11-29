@@ -67,8 +67,8 @@ describe('POST /api/login', () => {
     const unknown = await credentials('ninguem@casa.br');
     expect(wrong.status).toBe(401);
     expect(unknown.status).toBe(401);
-    expect(await wrong.json()).toEqual({ error: 'E-mail ou senha incorretos' });
-    expect(await unknown.json()).toEqual({ error: 'E-mail ou senha incorretos' });
+    expect(await wrong.json()).toEqual({ error: 'E-mail ou senha incorretos', code: 'credentials' });
+    expect(await unknown.json()).toEqual({ error: 'E-mail ou senha incorretos', code: 'credentials' });
     expect(wrong.headers.getSetCookie()).toEqual([]);
     expect(unknown.headers.getSetCookie()).toEqual([]);
   });

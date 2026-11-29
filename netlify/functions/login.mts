@@ -28,7 +28,7 @@ export default async (req: Request): Promise<Response> => {
     return reply({ error: 'Não deu para entrar agora' }, 502);
   }
   // Mesma resposta para senha errada e e-mail inexistente: não revela quem tem conta.
-  if (!tokens) return reply({ error: 'E-mail ou senha incorretos' }, 401);
+  if (!tokens) return reply({ error: 'E-mail ou senha incorretos', code: 'credentials' }, 401);
 
   return withCookies(reply({ ok: true }), sessionCookies(tokens));
 };
