@@ -5,9 +5,9 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { fetchMeta } from './api';
 import { AuthGate } from './AuthGate';
 import { ProfileGate } from './components/ProfileGate';
-import { loadHouseCode, saveHouseCode } from './houseCode';
 
 const PASSWORD = 'senha-de-teste';
+const EMAIL = 'ana@exemplo.com';
 let logged: boolean;
 let loginStatus: number | null; // null = comportamento normal
 let logoutFails: boolean;
@@ -33,13 +33,14 @@ beforeEach(() => {
     if (path === '/api/login') {
       // O limite do Netlify não responde JSON.
       if (loginStatus) return new Response('x', { status: loginStatus });
-      if (JSON.parse(init!.body as string).password !== PASSWORD) {
-        return Response.json({ error: 'Senha incorreta' }, { status: 401 });
+      const b = JSON.parse(init!.body as string);
+      if (b.password !== PASSWORD || b.email !== EMAIL) {
+        return Response.json({ error: 'E-mail ou senha incorretos' }, { status: 401 });
       }
       logged = true;
       return Response.json({ ok: true });
     }
-    return logged ? Response.json({ ok: true }) : expired();
+    return logged ? Response.json({ ok: true, email: EMAIL }) : expired();
   }) as typeof fetch;
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -50,16 +51,21 @@ const mount = () => render(
   </StrictMode>,
 );
 const field = () => screen.findByLabelText('Senha');
-const submit = async (password: string) => {
+const emailField = () => screen.findByLabelText('E-mail');
+const submit = async (password: string, email = EMAIL) => {
+  fireEvent.change(await emailField(), { target: { value: email } });
   fireEvent.change(await field(), { target: { value: password } });
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 };
 const profiles = () => screen.findByRole('heading', { name: 'Quem vai assistir hoje?' });
 
-test('sem sessão: só um campo, de senha, e nada do app', async () => {
+test('sem sessão: campos de e-mail e senha, e nada do app', async () => {
   const { container } = mount();
   expect(await field()).toHaveAttribute('type', 'password');
-  expect(container.querySelectorAll('input')).toHaveLength(1);
+  expect(await field()).toHaveAttribute('autocomplete', 'current-password');
+  expect(await emailField()).toHaveAttribute('type', 'email');
+  expect(await emailField()).toHaveAttribute('autocomplete', 'username');
+  expect(container.querySelectorAll('input')).toHaveLength(2);
   expect(screen.queryByText('Quem vai assistir hoje?')).not.toBeInTheDocument();
 });
 
@@ -69,15 +75,17 @@ test('senha certa leva à escolha entre Família e Casal', async () => {
   await profiles();
   expect(screen.getByRole('button', { name: 'Família' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Casal' })).toBeInTheDocument();
-  expect(sent.find((s) => s.path === '/api/login')).toMatchObject({ method: 'POST', body: JSON.stringify({ password: PASSWORD }) });
+  expect(sent.find((s) => s.path === '/api/login')).toMatchObject({ method: 'POST', body: JSON.stringify({ email: EMAIL, password: PASSWORD }) });
 });
 
-test('a senha não fica guardada no navegador', async () => {
+test('nem a senha nem o e-mail ficam guardados no navegador', async () => {
   mount();
   await submit(PASSWORD);
   await profiles();
-  expect(JSON.stringify({ ...localStorage })).not.toContain(PASSWORD);
-  expect(JSON.stringify({ ...sessionStorage })).not.toContain(PASSWORD);
+  for (const secret of [PASSWORD, EMAIL]) {
+    expect(JSON.stringify({ ...localStorage })).not.toContain(secret);
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain(secret);
+  }
 });
 
 test('sessão válida pula o login', async () => {
@@ -87,16 +95,19 @@ test('sessão válida pula o login', async () => {
   expect(screen.queryByLabelText('Senha')).not.toBeInTheDocument();
 });
 
-test('senha errada avisa, limpa o campo e continua no login', async () => {
+test('recusa avisa, limpa só a senha, foca nela e continua no login', async () => {
   mount();
   await submit('errada');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Senha incorreta.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou senha incorretos.');
   expect(await field()).toHaveValue('');
+  expect(await emailField()).toHaveValue(EMAIL);
+  expect(await field()).toHaveFocus();
   expect(screen.queryByText('Quem vai assistir hoje?')).not.toBeInTheDocument();
 });
 
 test.each([
   [429, 'Muitas tentativas. Aguarde alguns minutos.'],
+  [502, 'Não deu para entrar agora. Tente de novo em instantes.'],
   [503, 'O login ainda não foi configurado no servidor.'],
   [500, 'Não deu para entrar. Tente de novo.'],
 ])('erro %i do servidor → "%s"', async (status, message) => {
@@ -114,21 +125,33 @@ test('sem conexão → avisa', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão. Tente de novo.');
 });
 
-test('botão Entrar só com algo digitado', async () => {
+test('foco inicial no e-mail', async () => {
   mount();
-  await field();
-  expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled();
+  expect(await emailField()).toHaveFocus();
 });
 
-test('Sair encerra a sessão, esquece o código da casa e volta ao login', async () => {
+test('botão Entrar só com e-mail e senha preenchidos', async () => {
+  mount();
+  await emailField();
+  const btn = screen.getByRole('button', { name: 'Entrar' });
+  expect(btn).toBeDisabled();
+  fireEvent.change(await emailField(), { target: { value: EMAIL } });
+  expect(btn).toBeDisabled();
+  fireEvent.change(await field(), { target: { value: 'x' } });
+  expect(btn).toBeEnabled();
+  fireEvent.change(await emailField(), { target: { value: '   ' } });
+  expect(btn).toBeDisabled();
+  fireEvent.change(await emailField(), { target: { value: '' } });
+  expect(btn).toBeDisabled();
+});
+
+test('Sair volta ao login', async () => {
   logged = true;
-  saveHouseCode('codigo-casa');
   mount();
   await profiles();
   fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
   await field();
   expect(sent.some((s) => s.method === 'DELETE' && s.path === '/api/session')).toBe(true);
-  expect(loadHouseCode()).toBeNull();
 });
 
 test('Sair sem conexão avisa e não finge que saiu', async () => {

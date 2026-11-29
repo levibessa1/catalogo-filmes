@@ -32,12 +32,12 @@ async function get<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export const checkSession = () => get<unknown>('/api/session');
+export const checkSession = () => get<{ ok: true; email: string }>('/api/session');
 export const logout = () => get<unknown>('/api/session', { method: 'DELETE' });
-export const login = (password: string) => get<unknown>('/api/login', {
+export const login = (email: string, password: string) => get<unknown>('/api/login', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ password }),
+  body: JSON.stringify({ email, password }),
 });
 
 /** Só mode, house e ageLimit: o resto dos filtros não interessa aos favoritos. */

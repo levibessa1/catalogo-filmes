@@ -3,33 +3,37 @@ import { ApiError, login } from '../api';
 
 function messageFor(e: unknown): string {
   const status = e instanceof ApiError ? e.status : undefined;
-  if (status === 401) return 'Senha incorreta.';
+  if (status === 401) return 'E-mail ou senha incorretos.';
   if (status === 429) return 'Muitas tentativas. Aguarde alguns minutos.';
+  if (status === 502) return 'Não deu para entrar agora. Tente de novo em instantes.';
   if (status === 503) return 'O login ainda não foi configurado no servidor.';
   if (status === null) return 'Sem conexão. Tente de novo.';
   return 'Não deu para entrar. Tente de novo.';
 }
 
 export function LoginScreen({ notice, onSuccess }: { notice: string | null; onSuccess: () => void }) {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { emailRef.current?.focus(); }, []);
+  const ready = email.trim() !== '' && password !== '';
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password || sending) return;
+    if (!ready || sending) return;
     setSending(true);
     setError(null);
     try {
-      await login(password);
+      await login(email.trim(), password);
       onSuccess();
     } catch (err) {
       setError(messageFor(err));
       setPassword('');
       setSending(false);
-      inputRef.current?.focus();
+      passwordRef.current?.focus();
     }
   };
 
@@ -39,17 +43,27 @@ export function LoginScreen({ notice, onSuccess }: { notice: string | null; onSu
       <form className="login" method="post" onSubmit={submit}>
         {notice && !error && <p role="status">{notice}</p>}
         <label className="field">
+          E-mail
+          <input
+            type="email"
+            autoComplete="username"
+            ref={emailRef}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label className="field">
           Senha
           <input
             type="password"
             autoComplete="current-password"
-            ref={inputRef}
+            ref={passwordRef}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
         {error && <p role="alert" className="code-error">{error}</p>}
-        <button type="submit" className="btn-primary" disabled={!password || sending}>Entrar</button>
+        <button type="submit" className="btn-primary" disabled={!ready || sending}>Entrar</button>
       </form>
     </main>
   );
