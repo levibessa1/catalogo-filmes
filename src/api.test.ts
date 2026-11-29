@@ -15,30 +15,30 @@ afterEach(() => vi.unstubAllGlobals());
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 describe('favoritos', () => {
-  it('addFavorite faz PUT com cabeçalho e sem code na query', async () => {
+  it('addFavorite faz PUT sem cabeçalho de código e sem code na query', async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true }));
-    await addFavorite(casal, 10, 'lareira42');
+    await addFavorite(casal, 10);
     const [url, init] = fetchMock.mock.calls[0];
     const u = new URL(url, 'http://x');
     expect(u.pathname).toBe('/api/favorites/casal/10');
     expect([...u.searchParams.keys()].sort()).toEqual(['ageLimit', 'house', 'mode']);
     expect(u.searchParams.has('code')).toBe(false);
     expect(init.method).toBe('PUT');
-    expect(init.headers['X-House-Code']).toBe('lareira42');
+    expect(init.headers).toBeUndefined();
   });
 
-  it('removeFavorite faz DELETE com cabeçalho', async () => {
+  it('removeFavorite faz DELETE sem cabeçalho de código', async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true }));
-    await removeFavorite(casal, 10, 'lareira42');
+    await removeFavorite(casal, 10);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toContain('/api/favorites/casal/10?');
     expect(init.method).toBe('DELETE');
-    expect(init.headers['X-House-Code']).toBe('lareira42');
+    expect(init.headers).toBeUndefined();
   });
 
   it('401 vira ApiError com status 401', async () => {
     fetchMock.mockResolvedValue(json(401, { error: 'Código inválido' }));
-    const err = await addFavorite(casal, 1, 'x').catch((e) => e);
+    const err = await addFavorite(casal, 1).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(401);
     expect(err.message).toBe('Código inválido');
@@ -52,7 +52,7 @@ describe('favoritos', () => {
   });
 
   it('fetchFavorites envia só mode, house e ageLimit', async () => {
-    fetchMock.mockResolvedValue(json(200, { results: [], writable: true }));
+    fetchMock.mockResolvedValue(json(200, { results: [] }));
     await fetchFavorites(casal);
     const u = new URL(fetchMock.mock.calls[0][0], 'http://x');
     expect(u.pathname).toBe('/api/favorites');

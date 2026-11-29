@@ -11,7 +11,6 @@ import { Footer } from './components/Footer';
 import { GenreBar } from './components/GenreBar';
 import { GenreGrid } from './components/GenreGrid';
 import { Header } from './components/Header';
-import { HouseCodeDialog } from './components/HouseCodeDialog';
 import { Hero } from './components/Hero';
 import { MovieDetailSheet } from './components/MovieDetailSheet';
 import { ProfileGate } from './components/ProfileGate';
@@ -200,7 +199,6 @@ export default function App() {
           variant={filters.mode === 'casal' ? 'sala' : 'palco'}
           favorite={{
             active: fav.isFavorite(open.id),
-            disabled: !fav.writable,
             label: fav.isFavorite(open.id)
               ? '♥ Nos favoritos'
               : `♡ Guardar nos favoritos ${filters.mode === 'casal' ? 'do Casal' : 'da Família'}`,
@@ -213,7 +211,6 @@ export default function App() {
           {fav.notice} <button type="button" className="link-btn" onClick={fav.dismissNotice}>Dispensar</button>
         </p>
       )}
-      {fav.needsCode && <HouseCodeDialog wrong={fav.wrongCode} onSubmit={fav.submitCode} onCancel={fav.cancelCode} />}
       {panel === 'filters' && <FiltersPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}
       {panel === 'settings' && <SettingsPanel filters={filters} meta={meta} onChange={change} onClose={() => setPanel(null)} />}
     </div>

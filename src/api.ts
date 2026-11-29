@@ -50,15 +50,14 @@ export function fetchFavorites(f: Filters): Promise<FavoritesResponse> {
   return get(`/api/favorites?${favoritesQuery(f)}`);
 }
 
-async function writeFavorite(method: 'PUT' | 'DELETE', f: Filters, id: number, code: string): Promise<void> {
+async function writeFavorite(method: 'PUT' | 'DELETE', f: Filters, id: number): Promise<void> {
   await get<unknown>(`/api/favorites/${f.mode}/${id}?${favoritesQuery(f)}`, {
     method,
-    headers: { 'X-House-Code': code },
   });
 }
 
-export const addFavorite = (f: Filters, id: number, code: string) => writeFavorite('PUT', f, id, code);
-export const removeFavorite = (f: Filters, id: number, code: string) => writeFavorite('DELETE', f, id, code);
+export const addFavorite = (f: Filters, id: number) => writeFavorite('PUT', f, id);
+export const removeFavorite = (f: Filters, id: number) => writeFavorite('DELETE', f, id);
 
 export function searchMovies(f: Filters, q: string, signal?: AbortSignal): Promise<SearchResponse> {
   const params = favoritesQuery(f);

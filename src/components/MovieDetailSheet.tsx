@@ -10,7 +10,7 @@ interface Props {
   card: MovieCard;
   houseIds: number[];
   onClose: () => void;
-  favorite: { active: boolean; disabled: boolean; label: string; onToggle: () => void };
+  favorite: { active: boolean; label: string; onToggle: () => void };
   /** 'sala' (Casal): a imagem do topo vira o telão. */
   variant: 'palco' | 'sala';
 }
@@ -47,7 +47,7 @@ export function MovieDetailSheet({ card, houseIds, onClose, favorite, variant }:
         <Providers card={m} />
         <div className="links">
           {detail?.trailerUrl && <a className="btn-primary" href={detail.trailerUrl} target="_blank" rel="noreferrer"><IconPlay /> Trailer</a>}
-          <button type="button" className="btn-fav" aria-pressed={favorite.active} disabled={favorite.disabled} onClick={favorite.onToggle}>
+          <button type="button" className="btn-fav" aria-pressed={favorite.active} onClick={favorite.onToggle}>
             {favorite.label}
           </button>
           {detail?.justWatchUrl && <a href={detail.justWatchUrl} target="_blank" rel="noreferrer">Onde assistir</a>}

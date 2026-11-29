@@ -42,7 +42,7 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
     const on = fav.isFavorite(c.id);
     return (
       <button type="button" className="heart" aria-label={`${on ? 'Remover' : 'Guardar'} ${c.title}`} aria-pressed={on}
-        disabled={!fav.writable} onClick={() => fav.toggle(c)}>{on ? '♥' : '♡'}</button>
+        onClick={() => fav.toggle(c)}>{on ? '♥' : '♡'}</button>
     );
   };
 
@@ -50,7 +50,6 @@ export function FavoritesScreen({ filters, fav, onOpen }: Props) {
     <section className="favorites" aria-label="Favoritos">
       <h2 className="fav-title">{casal ? 'Os que nos marcaram' : 'Para rever'}</h2>
       {!fav.loading && !fav.error && <p className="fav-count">{count === 1 ? '1 filme' : `${count} filmes`} · {profile}</p>}
-      {!fav.writable && <p className="status">Favoritos só para ver: o código da casa não está configurado no servidor.</p>}
       <input type="search" className="search-box" placeholder="Adicionar um filme pelo nome…" aria-label="Buscar filme pelo nome"
         value={query} onChange={(e) => setQuery(e.target.value)} />
 

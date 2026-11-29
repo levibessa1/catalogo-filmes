@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { checkSession, logout, onSessionExpired } from './api';
 import { LoginScreen } from './components/LoginScreen';
-import { clearHouseCode } from './houseCode';
 import { LogoutContext } from './logoutContext';
 import './styles.css';
 
@@ -26,7 +25,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const leave = useCallback(async () => {
     await logout();
-    clearHouseCode(); // aparelho compartilhado: quem entrar depois digita o código de novo
     setState({ status: 'out', notice: null });
   }, []);
 

@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { saveHouseCode } from './houseCode';
 import type { MovieCard } from '../shared/types';
 import App from './App';
 import { QUOTES } from './quotes';
@@ -24,11 +23,10 @@ let recentList: MovieCard[];
 let recentStatus: number;
 let recentUrls: URL[];
 let favs: MovieCard[];
-let writable: boolean;
 let searchResults: Record<string, MovieCard[]>;
 let searchUrls: URL[];
 let writeStatus: number;
-let writes: { method: string; code: string | null; url: URL }[];
+let writes: { method: string; url: URL }[];
 
 beforeEach(() => {
   localStorage.clear();
@@ -37,7 +35,6 @@ beforeEach(() => {
   recentStatus = 200;
   recentUrls = [];
   favs = [];
-  writable = true;
   searchResults = {};
   searchUrls = [];
   writes = [];
@@ -50,8 +47,8 @@ beforeEach(() => {
     }
     if (url.pathname.startsWith('/api/favorites')) {
       const method = init?.method ?? 'GET';
-      if (method === 'GET') return Response.json({ results: favs.map((c) => ({ ...c, addedAt: '2026-01-01T00:00:00Z' })), writable });
-      writes.push({ method, code: new Headers(init?.headers).get('X-House-Code'), url });
+      if (method === 'GET') return Response.json({ results: favs.map((c) => ({ ...c, addedAt: '2026-01-01T00:00:00Z' }))});
+      writes.push({ method, url });
       if (writeStatus !== 200) return Response.json({ error: 'x' }, { status: writeStatus });
       const id = Number(url.pathname.split('/').at(-1));
       if (method === 'PUT') favs = [...favs, ...[...Object.values(searchResults).flat(), ...TOP, ...ANIM].filter((c) => c.id === id)];
@@ -281,28 +278,15 @@ test('lista vazia mostra o texto da spec', async () => {
   expect(await screen.findByText('Nenhum filme guardado ainda. Busque pelo nome ou toque em ♡ nos detalhes de um filme.')).toBeInTheDocument();
 });
 
-test('writable:false mostra aviso e desativa o coração dos detalhes', async () => {
-  writable = false;
-  favs = [card({})];
-  await enter('Casal');
-  await goFav();
-  expect(await screen.findByText('Favoritos só para ver: o código da casa não está configurado no servidor.')).toBeInTheDocument();
-  fireEvent.click(await screen.findByRole('button', { name: /Divertida Mente 2/ }));
-  expect(await screen.findByRole('button', { name: /Nos favoritos/ })).toBeDisabled();
-});
-
-test('detalhes: botão de favorito por perfil; sem código abre o painel, salvar grava e aparece nos Favoritos', async () => {
+test('detalhes: botão de favorito por perfil; clicar grava direto e aparece nos Favoritos', async () => {
   await enter('Casal');
   const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
   fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
   const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
   fireEvent.click(within(sheet).getByRole('button', { name: '♡ Guardar nos favoritos do Casal' }));
-  const dlg = await screen.findByRole('dialog', { name: 'Código da casa' });
-  fireEvent.change(within(dlg).getByLabelText('Código da casa'), { target: { value: 'segredo' } });
-  fireEvent.click(within(dlg).getByRole('button', { name: 'Salvar' }));
   expect(await screen.findByRole('button', { name: '♥ Nos favoritos' })).toBeInTheDocument();
   await waitFor(() => expect(writes).toHaveLength(1));
-  expect(writes[0]).toMatchObject({ method: 'PUT', code: 'segredo' });
+  expect(writes[0]).toMatchObject({ method: 'PUT' });
   fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
   await goFav();
   expect(await screen.findByText('1 filme · Casal')).toBeInTheDocument();
@@ -316,7 +300,6 @@ test('detalhes na Família dizem "da Família"', async () => {
 });
 
 test('busca: 400 ms depois, /api/search; resultados substituem a grade; guardar; limpar volta', async () => {
-  localStorage.setItem('catalogo-filmes:house-code', 'segredo');
   searchResults = { ame: [AMELIE] };
   favs = [card({})];
   await enter('Casal');
@@ -361,17 +344,6 @@ test('busca fora de ordem: resposta antiga é descartada', async () => {
   expect(screen.getByText('Amélie')).toBeInTheDocument();
 });
 
-test('configurações: código salvo pode ser esquecido', async () => {
-  localStorage.setItem('catalogo-filmes:house-code', 'segredo');
-  await enter();
-  fireEvent.click(screen.getByRole('button', { name: 'Configurações' }));
-  const dlg = await screen.findByRole('dialog', { name: 'Configurações' });
-  expect(within(dlg).getByText('Código salvo neste aparelho')).toBeInTheDocument();
-  fireEvent.click(within(dlg).getByRole('button', { name: 'Esquecer código' }));
-  expect(within(dlg).getByText('Nenhum código salvo')).toBeInTheDocument();
-  expect(localStorage.getItem('catalogo-filmes:house-code')).toBeNull();
-});
-
 test('trocar de perfil volta para Descobrir', async () => {
   await enter();
   await goFav();
@@ -379,32 +351,6 @@ test('trocar de perfil volta para Descobrir', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
   expect(within(nav()).getByRole('button', { name: 'Descobrir' })).toHaveAttribute('aria-current', 'page');
   expect(screen.getByRole('button', { name: /Só os nossos/ })).toBeInTheDocument();
-});
-
-test('painel do código (StrictMode): foco no campo, Tab/Shift+Tab presos, Escape fecha e devolve o foco', async () => {
-  render(<StrictMode><App /></StrictMode>);
-  fireEvent.click(screen.getByRole('button', { name: 'Casal' }));
-  const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });
-  fireEvent.click(await within(top).findByRole('button', { name: /Divertida Mente 2/ }));
-  const sheet = await screen.findByRole('dialog', { name: /Divertida Mente 2/ });
-  const heartBtn = within(sheet).getByRole('button', { name: /Guardar nos favoritos/ });
-  heartBtn.focus();
-  fireEvent.click(heartBtn);
-  const dlg = await screen.findByRole('dialog', { name: 'Código da casa' });
-  const field = within(dlg).getByLabelText('Código da casa');
-  expect(field).toHaveFocus();
-  fireEvent.change(field, { target: { value: 'x' } });
-  const close = within(dlg).getByRole('button', { name: 'Fechar' });
-  const save = within(dlg).getByRole('button', { name: 'Salvar' });
-  save.focus();
-  fireEvent.keyDown(save, { key: 'Tab' });
-  expect(close).toHaveFocus();
-  fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
-  expect(save).toHaveFocus();
-  fireEvent.keyDown(save, { key: 'Escape' });
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Código da casa' })).not.toBeInTheDocument());
-  expect(writes).toHaveLength(0);
-  expect(heartBtn).toHaveFocus();
 });
 
 test('trocar de tela antes de 400 ms cancela a busca pendente', async () => {
@@ -418,7 +364,6 @@ test('trocar de tela antes de 400 ms cancela a busca pendente', async () => {
 });
 
 test('falha ao gravar pelos detalhes: coração volta e o aviso aparece com a folha aberta', async () => {
-  saveHouseCode('segredo');
   writeStatus = 500;
   await enter('Casal');
   const top = await screen.findByRole('region', { name: 'Os mais bem avaliados' });

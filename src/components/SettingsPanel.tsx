@@ -1,13 +1,10 @@
-import { useState } from 'react';
 import { DEFAULT_FILTERS } from '../../shared/config';
 import type { Filters, Meta } from '../../shared/types';
 import { formatScore } from '../format';
-import { clearHouseCode, loadHouseCode } from '../houseCode';
 
 interface Props { filters: Filters; meta: Meta | null; onChange: (f: Filters) => void; onClose: () => void }
 
 export function SettingsPanel({ filters, meta, onChange, onClose }: Props) {
-  const [hasCode, setHasCode] = useState(() => loadHouseCode() !== null);
   const set = (over: Partial<Filters>) => onChange({ ...filters, ...over });
   const toggleHouse = (id: number) => {
     const next = filters.houseProviderIds.includes(id)
@@ -44,12 +41,6 @@ export function SettingsPanel({ filters, meta, onChange, onClose }: Props) {
             {[50, 100, 200, 500, 1000, 2000].map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
         </label>
-
-        <h3>Código da casa</h3>
-        <p className="code-status">{hasCode ? 'Código salvo neste aparelho' : 'Nenhum código salvo'}</p>
-        {hasCode && (
-          <button type="button" className="secondary" onClick={() => { clearHouseCode(); setHasCode(false); }}>Esquecer código</button>
-        )}
 
         <button type="button" className="secondary" onClick={() => onChange(DEFAULT_FILTERS)}>Restaurar padrões</button>
       </div>

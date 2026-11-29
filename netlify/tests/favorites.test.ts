@@ -94,7 +94,7 @@ describe('isolamento entre usuários', () => {
 });
 
 describe('sessão', () => {
-  test('com sessão e sem X-House-Code → PUT 200 e grava na lista do usuário', async () => {
+  test('com sessão e sem cabeçalho extra → PUT 200 e grava na lista do usuário', async () => {
     const res = await put('casal', '10');
     expect(res.status).toBe(200);
     expect(await store.get('casal', 10)).toMatchObject({ id: 10 });
