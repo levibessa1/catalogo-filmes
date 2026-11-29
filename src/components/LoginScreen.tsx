@@ -8,16 +8,23 @@ import { IconEye, IconEyeOff } from './Icons';
 const RASGO_MAX_MS = 900;
 const MICRO = 'Catálogo de Filmes · Admite um · '.repeat(4);
 
-/** A hora do aparelho, atualizada na virada de cada minuto. */
+/**
+ * A hora do aparelho, atualizada na virada de cada minuto. Cada passo reagenda para a próxima virada
+ * (sem acumular atraso) e, ao voltar para a aba ou da suspensão, atualiza na hora.
+ */
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    const first = setTimeout(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
       setNow(new Date());
-      interval = setInterval(() => setNow(new Date()), 60_000);
-    }, 60_000 - (Date.now() % 60_000));
-    return () => { clearTimeout(first); clearInterval(interval); };
+      clearTimeout(timer);
+      timer = setTimeout(tick, 60_000 - (Date.now() % 60_000));
+    };
+    timer = setTimeout(tick, 60_000 - (Date.now() % 60_000));
+    const onVisible = () => { if (document.visibilityState === 'visible') tick(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
   return now;
 }

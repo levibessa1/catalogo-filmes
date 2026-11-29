@@ -144,7 +144,7 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 /* Reduzir movimento: o reflexo não acompanha o mouse; o título fica dourado e parado. */
 @media (prefers-reduced-motion: reduce) { .gate .ingresso-nome { --brilho: 100%; } }
 .ingresso-dados { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 10px 0 0; text-align: left; }
-.ingresso-dados dt { font-size: 8.5px; letter-spacing: .16em; color: #8a6226; }
+.ingresso-dados dt { font-size: 8.5px; letter-spacing: .16em; color: #7a521c; }
 .ingresso-dados dd { margin: 0; font-size: 12px; letter-spacing: .06em; color: #6a1322; }
 
 .ingresso-campo { display: grid; gap: 2px; font-size: 11px; letter-spacing: .2em; color: #6a1322; }
@@ -156,8 +156,10 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .ingresso-campo input:focus-visible { border-bottom-color: #6a1322; box-shadow: 0 1.5px 0 #6a1322; background: rgba(106, 19, 34, .05); }
 /* Preenchimento automático: o papel continua papel. */
 .ingresso-campo input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #f4e8d0 inset; -webkit-text-fill-color: #3a1119; caret-color: #3a1119; }
+.ingresso-campo input:-webkit-autofill:focus-visible { -webkit-box-shadow: 0 0 0 40px #f4e8d0 inset, 0 1.5px 0 #6a1322; }
 .ingresso .password-toggle { color: #8a6226; border-radius: 0; }
 .ingresso .password-toggle:hover, .ingresso .password-toggle:focus-visible { color: #6a1322; }
+.ingresso .password-toggle:focus-visible { outline-color: #6a1322; outline-offset: -2px; }
 .ingresso-aviso { margin: 0; padding: 8px 10px; font-size: 13px; color: #6a1322; background: rgba(106, 19, 34, .06); border-left: 2px solid #9b1b2e; }
 .ingresso-erro { margin: 0; font-size: 13.5px; font-weight: 700; color: #9b1b2e; }
 .ingresso-carimbo { margin-top: 4px; width: 100%; min-height: 46px; border: 0; border-radius: 4px; background: #6a1322; color: #f3e7cf;
@@ -165,13 +167,13 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .ingresso-carimbo:hover:not(:disabled) { background: #7d1829; }
 .ingresso-carimbo:focus-visible { outline: 2px solid #6a1322; outline-offset: 3px; }
 .ingresso-carimbo:disabled { opacity: .72; }
-.ingresso-rodape { display: grid; grid-template-columns: 1fr auto; font-size: 9px; letter-spacing: .14em; color: #8a6226; }
+.ingresso-rodape { display: grid; grid-template-columns: 1fr auto; font-size: 9px; letter-spacing: .14em; color: #7a521c; }
 .ingresso-serie { grid-column: 2; grid-row: 1 / span 2; align-self: end; font: 13px 'Courier Prime', 'Courier New', monospace; letter-spacing: .08em;
   text-transform: none; color: #9b1b2e; }
 .ingresso-micro { margin: 0; font-size: 5.5px; letter-spacing: .25em; color: rgba(138, 98, 38, .7); white-space: nowrap; overflow: hidden; text-align: center; }
 
 /* Login certo: o canhoto se solta no picote e cai. Com "reduzir movimento", o app entra direto (LoginScreen). */
-.ingresso[data-state='rasgando'] .ingresso-corpo { animation: canhoto-cai 700ms cubic-bezier(.5, 0, .75, 0) forwards; }
+.ingresso[data-state='rasgando'] .ingresso-corpo { animation: canhoto-cai 700ms cubic-bezier(.5, 0, .75, 0) forwards; will-change: transform; }
 @keyframes canhoto-cai {
   from { transform: none; opacity: 1; }
   70% { opacity: 1; }

@@ -301,3 +301,15 @@ test('aviso de sessão aparece dentro do ingresso', async () => {
   expect(container.querySelector('form.ingresso-corpo [role="status"]'))
     .toHaveTextContent('Não deu para conferir a sessão. Tente entrar de novo.');
 });
+
+test('ao voltar para a aba (ou da suspensão), a hora se atualiza na hora', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(2026, 10, 29, 21, 14, 50));
+  mount();
+  await field();
+  expect(screen.getByText('21:14')).toBeInTheDocument();
+  vi.setSystemTime(new Date(2026, 10, 29, 21, 20, 5));
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(screen.getByText('21:20')).toBeInTheDocument();
+  vi.useRealTimers();
+});
