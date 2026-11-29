@@ -1,6 +1,8 @@
 import type { Config } from '@netlify/functions';
-import { authConfigured, checkPassword, createSessionToken, notConfigured, reply, sessionCookie } from '../lib/auth';
+import { notConfigured, reply, sessionCookies, withCookies } from '../lib/auth';
+import { authConfigured, getAuthProvider } from '../lib/auth-provider';
 
+const MAX_EMAIL_LENGTH = 254;
 const MAX_PASSWORD_LENGTH = 200;
 
 export default async (req: Request): Promise<Response> => {
@@ -11,14 +13,24 @@ export default async (req: Request): Promise<Response> => {
   }
   if (!authConfigured()) return notConfigured();
 
-  const body = (await req.json().catch(() => null)) as { password?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = body?.password;
+  if (!email.includes('@') || email.length > MAX_EMAIL_LENGTH) return reply({ error: 'Informe um e-mail válido' }, 400);
   if (typeof password !== 'string' || !password || password.length > MAX_PASSWORD_LENGTH) {
     return reply({ error: 'Informe a senha' }, 400);
   }
-  if (!checkPassword(password)) return reply({ error: 'Senha incorreta' }, 401);
 
-  return reply({ ok: true }, 200, { 'Set-Cookie': sessionCookie(createSessionToken(Date.now())) });
+  let tokens;
+  try {
+    tokens = await getAuthProvider().signIn(email, password);
+  } catch {
+    return reply({ error: 'Não deu para entrar agora' }, 502);
+  }
+  // Mesma resposta para senha errada e e-mail inexistente: não revela quem tem conta.
+  if (!tokens) return reply({ error: 'E-mail ou senha incorretos' }, 401);
+
+  return withCookies(reply({ ok: true }), sessionCookies(tokens));
 };
 
 export const config: Config = {

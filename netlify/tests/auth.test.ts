@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, vi } from 'vitest';
+import { memoryAuth, setAuthProviderForTests, type AuthProvider } from '../lib/auth-provider';
+import { signIn } from './session-cookie';
 import discover from '../functions/discover.mts';
 import favorites from '../functions/favorites.mts';
 import login, { config as loginConfig } from '../functions/login.mts';
@@ -8,78 +10,114 @@ import search from '../functions/search.mts';
 import session from '../functions/session.mts';
 import { config as favoritesConfig } from '../functions/favorites.mts';
 
-const PASSWORD = 'senha-de-teste';
+const PASSWORD = 'senha-certa';
+const EMAIL = 'levi@casa.br';
 const ctx = { params: {} } as never;
+let auth: AuthProvider;
 
 beforeEach(() => {
-  process.env.SITE_PASSWORD = PASSWORD;
-  process.env.SESSION_SECRET = 's'.repeat(32);
+  process.env.SUPABASE_URL = 'https://supabase.test';
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_teste';
   process.env.TMDB_TOKEN = 't';
+  auth = memoryAuth({ [EMAIL]: PASSWORD });
+  setAuthProviderForTests(auth);
   globalThis.fetch = vi.fn() as typeof fetch;
 });
 afterEach(() => {
-  delete process.env.SITE_PASSWORD;
-  delete process.env.SESSION_SECRET;
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_PUBLISHABLE_KEY;
   delete process.env.NETLIFY_DEV;
+  setAuthProviderForTests(null);
   vi.restoreAllMocks();
 });
 
 const post = (body: string, type = 'application/json') =>
   login(new Request('https://site.test/api/login', { method: 'POST', headers: { 'Content-Type': type }, body }));
-const cookiePair = (res: Response) => res.headers.get('Set-Cookie')!.split(';')[0];
+const credentials = (email: unknown, password: unknown = PASSWORD) => post(JSON.stringify({ email, password }));
+const cookieHeader = (res: Response) => res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
 const sessionReq = (method: string, cookie?: string) =>
   session(new Request('https://site.test/api/session', { method, headers: cookie ? { cookie } : {} }));
 
 describe('POST /api/login', () => {
-  test('senha certa → cookie HttpOnly, Secure e SameSite=Strict', async () => {
-    const res = await post(JSON.stringify({ password: PASSWORD }));
+  test('login certo → 200, dois cookies seguros, corpo sem token', async () => {
+    const res = await credentials(EMAIL);
     expect(res.status).toBe(200);
-    const cookie = res.headers.get('Set-Cookie')!;
-    expect(cookie).toMatch(/^__Host-sessao=[^;]+; /);
-    for (const attr of ['Path=/', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Max-Age=604800']) {
-      expect(cookie).toContain(attr);
+    expect(await res.json()).toEqual({ ok: true });
+    const cookies = res.headers.getSetCookie();
+    expect(cookies).toHaveLength(2);
+    expect(cookies[0]).toMatch(/^__Host-sessao=[^;]+; /);
+    expect(cookies[1]).toMatch(/^__Host-renova=[^;]+; /);
+    for (const c of cookies) {
+      for (const attr of ['Path=/', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Max-Age=604800']) expect(c).toContain(attr);
     }
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
-  test('o cookie recebido abre a sessão', async () => {
-    const res = await post(JSON.stringify({ password: PASSWORD }));
-    expect((await sessionReq('GET', cookiePair(res))).status).toBe(200);
+  test('os cookies recebidos abrem a sessão', async () => {
+    const res = await credentials(EMAIL);
+    expect((await sessionReq('GET', cookieHeader(res))).status).toBe(200);
   });
 
-  test('senha errada → 401 sem cookie', async () => {
-    const res = await post(JSON.stringify({ password: 'errada' }));
-    expect(res.status).toBe(401);
-    expect(res.headers.get('Set-Cookie')).toBeNull();
+  test('e-mail é normalizado (espaços e maiúsculas)', async () => {
+    expect((await credentials(' Levi@Casa.BR ')).status).toBe(200);
   });
 
-  test.each(['', 'não é json', 'null', '{}', '{"password":123}', JSON.stringify({ password: 'x'.repeat(2000) })])(
-    'corpo inválido %# → 400',
-    async (body) => {
-      expect((await post(body)).status).toBe(400);
-    },
-  );
+  test('senha errada e e-mail inexistente → 401 com o mesmo corpo, sem cookie', async () => {
+    const wrong = await credentials(EMAIL, 'errada');
+    const unknown = await credentials('ninguem@casa.br');
+    expect(wrong.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(await wrong.json()).toEqual({ error: 'E-mail ou senha incorretos' });
+    expect(await unknown.json()).toEqual({ error: 'E-mail ou senha incorretos' });
+    expect(wrong.headers.getSetCookie()).toEqual([]);
+    expect(unknown.headers.getSetCookie()).toEqual([]);
+  });
+
+  test.each([
+    ['sem @', 'levi.casa.br', PASSWORD],
+    ['e-mail vazio', '', PASSWORD],
+    ['e-mail com 255 caracteres', `${'a'.repeat(247)}@casa.br`, PASSWORD],
+    ['e-mail que não é texto', 123, PASSWORD],
+    ['senha com 201 caracteres', EMAIL, 'x'.repeat(201)],
+    ['senha vazia', EMAIL, ''],
+    ['senha que não é texto', EMAIL, 123],
+  ])('%s → 400', async (_name, email, password) => {
+    expect((await credentials(email, password)).status).toBe(400);
+  });
+
+  test.each(['', 'não é json', 'null', '{}'])('corpo inválido %# → 400', async (body) => {
+    expect((await post(body)).status).toBe(400);
+  });
 
   test('exige JSON (formulário de outro site não passa)', async () => {
-    expect((await post(`password=${PASSWORD}`, 'application/x-www-form-urlencoded')).status).toBe(415);
+    expect((await post(`email=${EMAIL}&password=${PASSWORD}`, 'application/x-www-form-urlencoded')).status).toBe(415);
   });
 
   test('só aceita POST', async () => {
     expect((await login(new Request('https://site.test/api/login'))).status).toBe(405);
   });
 
-  test('sem configuração no servidor → 503', async () => {
-    delete process.env.SESSION_SECRET;
-    expect((await post(JSON.stringify({ password: PASSWORD }))).status).toBe(503);
+  test('sem configuração do Supabase no servidor → 503', async () => {
+    delete process.env.SUPABASE_URL;
+    expect((await credentials(EMAIL)).status).toBe(503);
   });
 
-  test('no netlify dev (http) o cookie dispensa Secure', async () => {
+  test('Supabase fora do ar → 502', async () => {
+    setAuthProviderForTests({ ...auth, signIn: async () => { throw new Error('supabase fora'); } });
+    const res = await credentials(EMAIL);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Não deu para entrar agora' });
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  test('no netlify dev (http) os cookies dispensam prefixo e Secure', async () => {
     process.env.NETLIFY_DEV = 'true';
-    const res = await post(JSON.stringify({ password: PASSWORD }));
-    const cookie = res.headers.get('Set-Cookie')!;
-    expect(cookie).toMatch(/^sessao=/);
-    expect(cookie).not.toContain('Secure');
-    expect((await sessionReq('GET', cookiePair(res))).status).toBe(200);
+    const res = await credentials(EMAIL);
+    const cookies = res.headers.getSetCookie();
+    expect(cookies[0]).toMatch(/^sessao=/);
+    expect(cookies[1]).toMatch(/^renova=/);
+    for (const c of cookies) expect(c).not.toContain('Secure');
+    expect((await sessionReq('GET', cookieHeader(res))).status).toBe(200);
   });
 
   test('limita tentativas por IP', () => {
@@ -88,14 +126,54 @@ describe('POST /api/login', () => {
 });
 
 describe('/api/session', () => {
-  test('GET sem cookie → 401', async () => {
-    expect((await sessionReq('GET')).status).toBe(401);
+  test('GET sem cookie → 401 session', async () => {
+    const res = await sessionReq('GET');
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('session');
   });
 
-  test('DELETE apaga o cookie, mesmo sem sessão válida', async () => {
+  test('GET com sessão → ok e e-mail', async () => {
+    const res = await sessionReq('GET', (await signIn('outra@casa.br')).cookie);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, email: 'outra@casa.br' });
+  });
+
+  test('GET com access vencido e refresh válido → ok e cookies renovados', async () => {
+    const t = (await auth.signIn(EMAIL, PASSWORD))!;
+    const res = await sessionReq('GET', `__Host-sessao=vencido; __Host-renova=${t.refreshToken}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()).toHaveLength(2);
+  });
+
+  test('DELETE encerra a sessão deste aparelho e apaga os dois cookies', async () => {
+    const t = (await auth.signIn(EMAIL, PASSWORD))!;
+    const res = await sessionReq('DELETE', `__Host-sessao=${t.accessToken}; __Host-renova=${t.refreshToken}`);
+    expect(res.status).toBe(200);
+    const cookies = res.headers.getSetCookie();
+    expect(cookies).toHaveLength(2);
+    expect(cookies[0]).toMatch(/^__Host-sessao=; .*Max-Age=0/);
+    expect(cookies[1]).toMatch(/^__Host-renova=; .*Max-Age=0/);
+    expect(await auth.verify(t.accessToken)).toBeNull();
+  });
+
+  test('DELETE chama signOut(access, "local")', async () => {
+    const signOut = vi.fn(async () => undefined);
+    setAuthProviderForTests({ ...auth, signOut });
+    await sessionReq('DELETE', '__Host-sessao=abc; __Host-renova=def');
+    expect(signOut).toHaveBeenCalledWith('abc', 'local');
+  });
+
+  test('DELETE com signOut lançando ainda apaga os cookies e responde 200', async () => {
+    setAuthProviderForTests({ ...auth, signOut: async () => { throw new Error('supabase fora'); } });
+    const res = await sessionReq('DELETE', '__Host-sessao=abc; __Host-renova=def');
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()).toHaveLength(2);
+  });
+
+  test('DELETE sem sessão também apaga os cookies', async () => {
     const res = await sessionReq('DELETE');
     expect(res.status).toBe(200);
-    expect(res.headers.get('Set-Cookie')).toMatch(/^__Host-sessao=; .*Max-Age=0/);
+    expect(res.headers.getSetCookie()[0]).toMatch(/Max-Age=0/);
   });
 
   test('outro método → 405', async () => {

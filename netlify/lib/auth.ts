@@ -38,7 +38,8 @@ export const notConfigured = () => reply({ error: 'Login não configurado no ser
 
 const authDown = () => reply({ error: 'Não deu para falar com o servidor de login' }, 502);
 
-function withCookies(res: Response, setCookies: string[]): Response {
+/** Set-Cookie repetido: um cabeçalho por cookie. */
+export function withCookies(res: Response, setCookies: string[]): Response {
   for (const c of setCookies) res.headers.append('Set-Cookie', c);
   return res;
 }
