@@ -2,6 +2,7 @@ import type { Config } from '@netlify/functions';
 import { MAX_DISCOVER_PAGES, PAGE_SIZE } from '../../shared/config';
 import { buildDiscoverParams, parseFilters, recentRange } from '../../shared/filters';
 import type { DiscoverResponse, MovieCard } from '../../shared/types';
+import { protect } from '../lib/auth';
 import { settleWithLimit } from '../lib/concurrency';
 import { fetchCard, keepCard } from '../lib/enrich';
 import { MissingTokenError, errorResponse, tmdbGet } from '../lib/tmdb';
@@ -12,7 +13,7 @@ type DiscoverPage = { total_pages: number; results: { id: number }[] };
 const DETAIL_CONCURRENCY = 8;
 const RECENT_MAX_PAGES = 2;
 
-export default async (req: Request): Promise<Response> => {
+export default protect(async (req: Request): Promise<Response> => {
   const q = new URL(req.url).searchParams;
   const parsed = parseFilters(q);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
@@ -63,6 +64,6 @@ export default async (req: Request): Promise<Response> => {
   } catch (e) {
     return errorResponse(e);
   }
-};
+});
 
 export const config: Config = { path: '/api/discover' };

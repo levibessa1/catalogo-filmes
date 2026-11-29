@@ -63,6 +63,11 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .profile:focus-visible { outline: none; }
 .profile:focus-visible .avatar { outline: 2px solid var(--latao); outline-offset: 6px; }
 .profile-name { font-size: 1.1rem; font-weight: 500; }
+.gate-exit { display: grid; gap: 8px; justify-items: center; }
+.gate-exit .link-btn { min-height: 44px; padding: 0 16px; }
+
+/* ---------- Login ---------- */
+.login { display: grid; gap: 16px; width: min(320px, 100%); margin: 0 auto; text-align: left; }
 
 /* ---------- Cabeçalho ---------- */
 .topbar { position: fixed; inset: 0 0 auto; z-index: 20; padding: calc(12px + var(--safe-top)) var(--gutter) 8px; min-height: calc(64px + var(--safe-top));

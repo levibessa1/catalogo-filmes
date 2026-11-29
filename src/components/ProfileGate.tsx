@@ -1,4 +1,6 @@
+import { useContext, useState } from 'react';
 import type { Mode } from '../../shared/types';
+import { LogoutContext } from '../logoutContext';
 
 const PROFILES: { mode: Mode; label: string; emoji: string; color: string }[] = [
   { mode: 'familia', label: 'Família', emoji: '👨‍👩‍👧', color: 'var(--superficie-2)' },
@@ -6,6 +8,13 @@ const PROFILES: { mode: Mode; label: string; emoji: string; color: string }[] = 
 ];
 
 export function ProfileGate({ onChoose }: { onChoose: (mode: Mode) => void }) {
+  const logout = useContext(LogoutContext);
+  const [failed, setFailed] = useState(false);
+  const leave = () => {
+    setFailed(false);
+    logout!().catch(() => setFailed(true));
+  };
+
   return (
     <div className="gate">
       <h1>Quem vai assistir hoje?</h1>
@@ -17,6 +26,12 @@ export function ProfileGate({ onChoose }: { onChoose: (mode: Mode) => void }) {
           </button>
         ))}
       </div>
+      {logout && (
+        <div className="gate-exit">
+          <button type="button" className="link-btn" onClick={leave}>Sair</button>
+          {failed && <p role="alert" className="code-error">Não deu para sair. Tente de novo.</p>}
+        </div>
+      )}
     </div>
   );
 }

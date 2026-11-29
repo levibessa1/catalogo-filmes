@@ -1,5 +1,6 @@
 import type { Config } from '@netlify/functions';
 import type { Meta } from '../../shared/types';
+import { protect } from '../lib/auth';
 import { errorResponse, tmdbGet } from '../lib/tmdb';
 
 type ProvidersList = {
@@ -7,7 +8,7 @@ type ProvidersList = {
 };
 type GenreList = { genres: { id: number; name: string }[] };
 
-export default async (_req: Request): Promise<Response> => {
+export default protect(async (_req: Request): Promise<Response> => {
   try {
     const [prov, gen] = await Promise.all([
       tmdbGet<ProvidersList>('/watch/providers/movie', new URLSearchParams({ watch_region: 'BR' })),
@@ -24,6 +25,6 @@ export default async (_req: Request): Promise<Response> => {
   } catch (e) {
     return errorResponse(e);
   }
-};
+});
 
 export const config: Config = { path: '/api/meta' };

@@ -210,3 +210,14 @@ test('503 desfaz e desliga writable; toggle então não faz nada', async () => {
   expect(writes.length).toBe(n);
   expect(result.current.items.map((i) => i.id)).toEqual([1]);
 });
+
+test('401 de sessão não pede o código da casa nem o esquece', async () => {
+  saveHouseCode('codigo-certo');
+  const { result } = await setup();
+  globalThis.fetch = vi.fn(async () => Response.json({ error: 'x', code: 'session' }, { status: 401 })) as typeof fetch;
+  await act(async () => { result.current.toggle(movie(5)); });
+  expect(result.current.items.map((i) => i.id)).toEqual([1]);
+  expect(result.current.needsCode).toBe(false);
+  expect(result.current.notice).toBeNull();
+  expect(loadHouseCode()).toBe('codigo-certo');
+});

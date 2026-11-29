@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 import search from '../functions/search.mts';
 import { clearCache } from '../lib/tmdb';
+import { signIn } from './session-cookie';
 
 const cert = (c?: string) => ({ results: c ? [{ iso_3166_1: 'BR', release_dates: [{ certification: c }] }] : [] });
 const DETAILS: Record<string, object> = {
@@ -25,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const get = (q: string) => search(new Request(`http://localhost/api/search${q}`));
+const get = (q: string) => search(new Request(`http://localhost/api/search${q}`, { headers: signIn() }), {} as never);
 const ids = async (res: Response) => (await res.json()).results.map((r: { id: number }) => r.id);
 
 describe('GET /api/search', () => {

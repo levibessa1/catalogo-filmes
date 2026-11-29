@@ -1,6 +1,7 @@
 import type { Config, Context } from '@netlify/functions';
 import { parseFilters } from '../../shared/filters';
 import type { MovieDetail } from '../../shared/types';
+import { protect } from '../lib/auth';
 import { toMovieCard, type TmdbMovieDetails } from '../lib/enrich';
 import { errorResponse, tmdbGet } from '../lib/tmdb';
 
@@ -10,7 +11,7 @@ function pickTrailer(videos: TmdbMovieDetails['videos']): string | null {
   return best ? `https://www.youtube.com/watch?v=${best.key}` : null;
 }
 
-export default async (req: Request, context: Context): Promise<Response> => {
+export default protect(async (req: Request, context: Context): Promise<Response> => {
   const id = context.params?.id ?? '';
   if (!/^\d+$/.test(id)) return Response.json({ error: `id inválido "${id}"` }, { status: 400 });
 
@@ -34,6 +35,6 @@ export default async (req: Request, context: Context): Promise<Response> => {
   } catch (e) {
     return errorResponse(e);
   }
-};
+});
 
 export const config: Config = { path: '/api/movie/:id' };

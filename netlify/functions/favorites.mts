@@ -1,6 +1,7 @@
 import type { Config, Context } from '@netlify/functions';
 import { parseFilters } from '../../shared/filters';
 import type { FavoriteCard, FavoritesResponse, Mode } from '../../shared/types';
+import { protect } from '../lib/auth';
 import { settleWithLimit } from '../lib/concurrency';
 import { allowedForMode, fetchCard } from '../lib/enrich';
 import { getFavoritesStore, type FavoriteRecord } from '../lib/favorites-store';
@@ -130,7 +131,7 @@ async function listFavorites(req: Request): Promise<Response> {
   }
 }
 
-export default async (req: Request, context: Context): Promise<Response> => {
+export default protect(async (req: Request, context: Context): Promise<Response> => {
   if (req.method === 'GET' && !context.params?.mode) return listFavorites(req);
   if (req.method !== 'PUT' && req.method !== 'DELETE') return fail('Método não permitido', 405);
 
@@ -145,6 +146,10 @@ export default async (req: Request, context: Context): Promise<Response> => {
   return req.method === 'PUT'
     ? putFavorite(req, mode as Mode, Number(idRaw))
     : deleteFavorite(mode as Mode, Number(idRaw));
-};
+});
 
-export const config: Config = { path: ['/api/favorites', '/api/favorites/:mode/:id'] };
+export const config: Config = {
+  path: ['/api/favorites', '/api/favorites/:mode/:id'],
+  // Contra adivinhação do código da casa; folga para o uso normal.
+  rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+};

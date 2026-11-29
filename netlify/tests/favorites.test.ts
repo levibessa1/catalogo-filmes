@@ -2,6 +2,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import favorites from '../functions/favorites.mts';
 import { memoryStore, setFavoritesStoreForTests, type FavoriteRecord, type FavoritesStore } from '../lib/favorites-store';
 import { clearCache } from '../lib/tmdb';
+import { signIn } from './session-cookie';
 
 const CODE = 'lareira42';
 let store: FavoritesStore;
@@ -25,7 +26,7 @@ const call = (method: string, mode: string, id: string, opts: { code?: string | 
   const code = opts.code === undefined ? CODE : opts.code;
   const req = new Request(`http://localhost/api/favorites/${mode}/${id}${opts.query ?? ''}`, {
     method,
-    headers: code === null ? {} : { 'X-House-Code': code },
+    headers: { ...signIn(), ...(code === null ? {} : { 'X-House-Code': code }) },
   });
   return favorites(req, { params: { mode, id } } as never);
 };
@@ -148,7 +149,7 @@ describe('falhas do store (Blobs)', () => {
   test('GET: list rejeitando → 502 "Falha ao acessar os favoritos"', async () => {
     setFavoritesStoreForTests(broken({ list: async () => { throw new Error('blobs fora'); } }));
     const res = await favorites(
-      new Request('http://localhost/api/favorites?mode=casal'),
+      new Request('http://localhost/api/favorites?mode=casal', { headers: signIn() }),
       { params: {} } as never,
     );
     expect(res.status).toBe(502);
@@ -176,7 +177,7 @@ describe('GET /api/favorites', () => {
   const list = (query = '?mode=casal', opts: { code?: string | null } = {}) => {
     const code = opts.code === undefined ? CODE : opts.code;
     return favorites(
-      new Request(`http://localhost/api/favorites${query}`, { headers: code === null ? {} : { 'X-House-Code': code } }),
+      new Request(`http://localhost/api/favorites${query}`, { headers: { ...signIn(), ...(code === null ? {} : { 'X-House-Code': code }) } }),
       { params: {} } as never,
     );
   };

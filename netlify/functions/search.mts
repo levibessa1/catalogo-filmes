@@ -1,13 +1,14 @@
 import type { Config } from '@netlify/functions';
 import { parseFilters } from '../../shared/filters';
 import type { MovieCard, SearchResponse } from '../../shared/types';
+import { protect } from '../lib/auth';
 import { settleWithLimit } from '../lib/concurrency';
 import { allowedForMode, fetchCard } from '../lib/enrich';
 import { MissingTokenError, errorResponse, tmdbGet } from '../lib/tmdb';
 
 const DETAIL_CONCURRENCY = 8;
 
-export default async (req: Request): Promise<Response> => {
+export default protect(async (req: Request): Promise<Response> => {
   const query = new URL(req.url).searchParams;
   const parsed = parseFilters(query);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
@@ -38,6 +39,6 @@ export default async (req: Request): Promise<Response> => {
   } catch (e) {
     return errorResponse(e);
   }
-};
+});
 
 export const config: Config = { path: '/api/search' };

@@ -3,9 +3,17 @@ import type { DiscoverResponse, FavoritesResponse, Filters, Meta, MovieDetail, S
 
 /** `status` é null quando não há conexão. */
 export class ApiError extends Error {
-  constructor(message: string, public status: number | null = null) {
+  constructor(message: string, public status: number | null = null, public code: string | null = null) {
     super(message);
   }
+}
+
+const sessionListeners = new Set<() => void>();
+
+/** Avisa quando o servidor recusa uma chamada por falta de sessão. Devolve quem cancela o aviso. */
+export function onSessionExpired(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
 }
 
 async function get<T>(url: string, init?: RequestInit): Promise<T> {
@@ -18,10 +26,19 @@ async function get<T>(url: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(body.error ?? `Erro ${res.status}`, res.status);
+    if (body.code === 'session') sessionListeners.forEach((notify) => notify());
+    throw new ApiError(body.error ?? `Erro ${res.status}`, res.status, body.code ?? null);
   }
   return res.json() as Promise<T>;
 }
+
+export const checkSession = () => get<unknown>('/api/session');
+export const logout = () => get<unknown>('/api/session', { method: 'DELETE' });
+export const login = (password: string) => get<unknown>('/api/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ password }),
+});
 
 /** Só mode, house e ageLimit: o resto dos filtros não interessa aos favoritos. */
 function favoritesQuery(f: Filters): URLSearchParams {

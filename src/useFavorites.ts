@@ -113,6 +113,8 @@ export function useFavorites(filters: Filters): FavoritesState {
         if (adding) setBoth(cur);
         else cur.splice(Math.min(index, cur.length), 0, removed!), setBoth(cur);
       }
+      // Sessão encerrada: o AuthGate volta ao login; o código da casa continua valendo.
+      if (e instanceof ApiError && e.code === 'session') return;
       if (status === 401) {
         clearHouseCode();
         pending.current = card;

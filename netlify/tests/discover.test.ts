@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 import handler from '../functions/discover.mts';
 import { clearCache } from '../lib/tmdb';
+import { signIn } from './session-cookie';
 
 type Page = { ids: number[]; total_pages: number };
 
@@ -25,7 +26,7 @@ function mockTmdb(pages: Record<number, Page>, providerOf: Record<number, number
   return calls;
 }
 
-const req = (q = '') => new Request(`http://localhost/api/discover?${q}`);
+const req = (q = '') => new Request(`http://localhost/api/discover?${q}`, { headers: signIn() });
 const discoverCalls = (calls: { url: URL }[]) => calls.filter((c) => c.url.pathname === '/3/discover/movie');
 
 beforeEach(() => { process.env.TMDB_TOKEN = 't'; clearCache(); });
@@ -33,7 +34,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 test('filtra os que não passam e calcula nextPage', async () => {
   const calls = mockTmdb({ 1: { ids: [1, 2, 3], total_pages: 3 } }, { 1: [8], 2: [337], 3: [119] });
-  const res = await handler(req());
+  const res = await handler(req(), {} as never);
   const body = await res.json();
   expect(res.status).toBe(200);
   expect(body.results.map((c: { id: number }) => c.id)).toEqual([1, 3]);
@@ -44,7 +45,7 @@ test('filtra os que não passam e calcula nextPage', async () => {
 
 test('varre a página seguinte quando a primeira não tem válidos', async () => {
   const calls = mockTmdb({ 1: { ids: [1], total_pages: 2 }, 2: { ids: [2], total_pages: 2 } }, { 2: [8] });
-  const body = await (await handler(req())).json();
+  const body = await (await handler(req(), {} as never)).json();
   expect(body.results.map((c: { id: number }) => c.id)).toEqual([2]);
   expect(discoverCalls(calls).map((c) => c.url.searchParams.get('page'))).toEqual(['1', '2']);
   expect(body.nextPage).toBeNull();
@@ -53,7 +54,7 @@ test('varre a página seguinte quando a primeira não tem válidos', async () =>
 test('no máximo 5 páginas do discover por requisição', async () => {
   const pages = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, { ids: [100 + i], total_pages: 10 }]));
   const calls = mockTmdb(pages, {});
-  const body = await (await handler(req())).json();
+  const body = await (await handler(req(), {} as never)).json();
   expect(discoverCalls(calls)).toHaveLength(5);
   expect(body.nextPage).toBe(6);
 });
@@ -63,7 +64,7 @@ test('para ao juntar 20 sem cortar a página do TMDB e avança', async () => {
   const p2 = Array.from({ length: 10 }, (_, i) => i + 101);
   const calls = mockTmdb({ 1: { ids: p1, total_pages: 4 }, 2: { ids: p2, total_pages: 4 } },
     Object.fromEntries([...p1, ...p2].map((id) => [id, [8]])));
-  const body = await (await handler(req('page=1'))).json();
+  const body = await (await handler(req('page=1'), {} as never)).json();
   expect(body.results).toHaveLength(25);
   expect(body.nextPage).toBe(3);
   expect(discoverCalls(calls)).toHaveLength(2);
@@ -71,17 +72,17 @@ test('para ao juntar 20 sem cortar a página do TMDB e avança', async () => {
 
 test('filtro inválido => 400', async () => {
   mockTmdb({}, {});
-  expect((await handler(req('mode=x'))).status).toBe(400);
+  expect((await handler(req('mode=x'), {} as never)).status).toBe(400);
 });
 
 test('page inválida => 400', async () => {
   mockTmdb({}, {});
-  expect((await handler(req('page=0'))).status).toBe(400);
+  expect((await handler(req('page=0'), {} as never)).status).toBe(400);
 });
 
 test('TMDB com erro => 502', async () => {
   mockTmdb({}, {}, 500);
-  const res = await handler(req());
+  const res = await handler(req(), {} as never);
   expect(res.status).toBe(502);
   expect(await res.json()).toEqual({ error: 'Falha ao consultar o TMDB' });
 });
@@ -89,7 +90,7 @@ test('TMDB com erro => 502', async () => {
 test('sem TMDB_TOKEN => 500', async () => {
   delete process.env.TMDB_TOKEN;
   mockTmdb({}, {});
-  const res = await handler(req());
+  const res = await handler(req(), {} as never);
   expect(res.status).toBe(500);
   expect(await res.json()).toEqual({ error: 'Servidor sem TMDB_TOKEN' });
 });
@@ -99,7 +100,7 @@ test('um detalhe com erro (404/429) é pulado, não derruba a página', async ()
   const base = globalThis.fetch;
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
     String(input).includes('/movie/2?') ? new Response('{}', { status: 404 }) : base(input, init)) as typeof fetch;
-  const res = await handler(req());
+  const res = await handler(req(), {} as never);
   expect(res.status).toBe(200);
   expect((await res.json()).results.map((c: { id: number }) => c.id)).toEqual([1, 3]);
 });
@@ -107,7 +108,7 @@ test('um detalhe com erro (404/429) é pulado, não derruba a página', async ()
 test('chamadas ao TMDB têm timeout', async () => {
   const calls = mockTmdb({ 1: { ids: [], total_pages: 1 } }, {});
   void calls;
-  await handler(req());
+  await handler(req(), {} as never);
   const init = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
   expect(init.signal).toBeInstanceOf(AbortSignal);
 });
@@ -123,25 +124,25 @@ test('no máximo 8 detalhes em paralelo', async () => {
     if (isDetail) { active++; peak = Math.max(peak, active); await new Promise((r) => setTimeout(r, 2)); }
     try { return await base(input, init); } finally { if (isDetail) active--; }
   }) as typeof fetch;
-  await handler(req());
+  await handler(req(), {} as never);
   expect(peak).toBeLessThanOrEqual(8);
   expect(peak).toBeGreaterThan(1);
 });
 
 test('recent=1 manda as datas ao TMDB', async () => {
   const calls = mockTmdb({ 1: { ids: [1], total_pages: 1 } }, { 1: [8] });
-  await handler(req('recent=1'));
+  await handler(req('recent=1'), {} as never);
   expect(discoverCalls(calls)[0].url.searchParams.has('primary_release_date.gte')).toBe(true);
 });
 test('recent inválido → 400', async () => {
   mockTmdb({}, {});
-  expect((await handler(req('recent=talvez'))).status).toBe(400);
+  expect((await handler(req('recent=talvez'), {} as never)).status).toBe(400);
 });
 
 test('recent=1 varre no máximo 2 páginas do discover', async () => {
   const pages = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, { ids: [100 + i], total_pages: 10 }]));
   const calls = mockTmdb(pages, {});
-  const body = await (await handler(req('recent=1'))).json();
+  const body = await (await handler(req('recent=1'), {} as never)).json();
   expect(discoverCalls(calls)).toHaveLength(2);
   expect(body.nextPage).toBe(3);
 });

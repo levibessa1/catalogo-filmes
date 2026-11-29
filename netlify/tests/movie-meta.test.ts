@@ -2,6 +2,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import movie from '../functions/movie.mts';
 import meta from '../functions/meta.mts';
 import { clearCache } from '../lib/tmdb';
+import { signIn } from './session-cookie';
 
 const calls: URL[] = [];
 function mockFetch(route: (url: URL) => Response) {
@@ -21,7 +22,7 @@ const movieJson = (videos: { site: string; type: string; key: string; iso_639_1:
   videos: { results: videos },
 });
 
-const movieReq = (id: string) => new Request(`http://localhost/api/movie/${id}?house=8`);
+const movieReq = (id: string) => new Request(`http://localhost/api/movie/${id}?house=8`, { headers: signIn() });
 const ctx = (id: string) => ({ params: { id } }) as never;
 
 beforeEach(() => { process.env.TMDB_TOKEN = 't'; clearCache(); });
@@ -76,7 +77,7 @@ describe('/api/meta', () => {
       }
       return Response.json({ genres: [{ id: 16, name: 'Animação' }] });
     });
-    const body = await (await meta(new Request('http://localhost/api/meta'))).json();
+    const body = await (await meta(new Request('http://localhost/api/meta', { headers: signIn() }), {} as never)).json();
     expect(body).toEqual({
       providers: [{ id: 8, name: 'Netflix', logoPath: '/n.png' }, { id: 119, name: 'Prime Video', logoPath: '/a.png' }],
       genres: [{ id: 16, name: 'Animação' }],

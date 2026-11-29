@@ -9,3 +9,16 @@
   command = "npm run dev:vite"
   targetPort = 5173
   port = 8888
+
+# Cabeçalhos de segurança dos arquivos estáticos (as funções definem os seus no código).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # O restante da política entra no index.html só no build (vite.config.ts): em dev ela quebraria o Vite.
+    Content-Security-Policy = "frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Strict-Transport-Security = "max-age=31536000"
+    X-Robots-Tag = "noindex, nofollow"
