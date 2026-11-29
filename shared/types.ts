@@ -48,7 +48,6 @@ export type FavoriteCard = MovieCard & { addedAt: string; stale?: boolean };
 
 export interface FavoritesResponse {
   results: FavoriteCard[];
-  writable: boolean;
 }
 
 export interface SearchResponse {

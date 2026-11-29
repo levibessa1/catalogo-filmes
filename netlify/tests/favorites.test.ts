@@ -4,8 +4,12 @@ import { memoryStore, setFavoritesStoreForTests, type FavoriteRecord, type Favor
 import { clearCache } from '../lib/tmdb';
 import { signIn } from './session-cookie';
 
-const CODE = 'lareira42';
+const A = 'teste@casa.br';
+const B = 'outra@casa.br';
+let memory: ReturnType<typeof memoryStore>;
+/** Favoritos do usuário A (o padrão das chamadas). */
 let store: FavoritesStore;
+const storeOf = (email: string) => memory.forUser(`u-${email}`);
 
 const cert = (c?: string) => ({ results: c ? [{ iso_3166_1: 'BR', release_dates: [{ certification: c }] }] : [] });
 const MOVIES: Record<string, object> = {
@@ -22,46 +26,105 @@ function mockFetch() {
   }) as typeof fetch;
 }
 
-const call = async (method: string, mode: string, id: string, opts: { code?: string | null; query?: string } = {}) => {
-  const code = opts.code === undefined ? CODE : opts.code;
+type CallOpts = { as?: string | null; query?: string };
+const call = async (method: string, mode: string, id: string, opts: CallOpts = {}) => {
+  const as = opts.as === undefined ? A : opts.as;
   const req = new Request(`http://localhost/api/favorites/${mode}/${id}${opts.query ?? ''}`, {
     method,
-    headers: { ...(await signIn()), ...(code === null ? {} : { 'X-House-Code': code }) },
+    headers: as === null ? {} : await signIn(as),
   });
   return favorites(req, { params: { mode, id } } as never);
 };
-const put = (mode: string, id: string, opts?: { code?: string | null; query?: string }) => call('PUT', mode, id, opts);
-const del = (mode: string, id: string, opts?: { code?: string | null; query?: string }) => call('DELETE', mode, id, opts);
+const put = (mode: string, id: string, opts?: CallOpts) => call('PUT', mode, id, opts);
+const del = (mode: string, id: string, opts?: CallOpts) => call('DELETE', mode, id, opts);
+const list = async (query = '?mode=casal', as = A) =>
+  favorites(new Request(`http://localhost/api/favorites${query}`, { headers: await signIn(as) }), { params: {} } as never);
+const ids = async (res: Response) => (await res.json()).results.map((r: { id: number }) => r.id);
+const fill = async (s: FavoritesStore, n: number) => {
+  for (let i = 1000; i < 1000 + n; i++) {
+    await s.put('casal', { id: i, title: `F${i}`, year: null, posterPath: null, backdropPath: null, rating: null, addedAt: new Date().toISOString() });
+  }
+};
 
-beforeEach(() => {
+beforeEach(async () => {
   process.env.TMDB_TOKEN = 't';
-  process.env.HOUSE_CODE = CODE;
   clearCache();
-  store = memoryStore();
-  setFavoritesStoreForTests(store);
+  await signIn(); // liga o provedor de login em memória
+  memory = memoryStore();
+  setFavoritesStoreForTests(memory);
+  store = storeOf(A);
   mockFetch();
 });
 afterEach(() => { vi.restoreAllMocks(); setFavoritesStoreForTests(null); });
 
-describe('PUT /api/favorites/:mode/:id', () => {
-  test('sem cabeçalho → 401 e store vazio', async () => {
-    expect((await put('casal', '10', { code: null })).status).toBe(401);
-    expect(await store.list('casal')).toEqual([]);
+describe('isolamento entre usuários', () => {
+  test('A guarda o 10 → o GET de B não traz o 10', async () => {
+    expect((await put('casal', '10')).status).toBe(200);
+    expect(await ids(await list('?mode=casal', B))).toEqual([]);
+    expect(await ids(await list('?mode=casal', A))).toEqual([10]);
   });
 
-  test('código errado → 401 e store vazio', async () => {
-    expect((await put('casal', '10', { code: 'errado' })).status).toBe(401);
-    expect(await store.list('casal')).toEqual([]);
+  test('DELETE de B no 10 → 200, e o 10 continua na lista de A', async () => {
+    await put('casal', '10');
+    expect((await del('casal', '10', { as: B })).status).toBe(200);
+    expect(await store.get('casal', 10)).not.toBeNull();
+    expect(await ids(await list('?mode=casal', A))).toEqual([10]);
   });
 
-  test('sem HOUSE_CODE no servidor → 503', async () => {
-    delete process.env.HOUSE_CODE;
+  test('A e B guardam o 10 → cada um vê o seu', async () => {
+    await put('casal', '10');
+    await new Promise((r) => setTimeout(r, 5));
+    await put('casal', '10', { as: B });
+    const a = await store.get('casal', 10);
+    const b = await storeOf(B).get('casal', 10);
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    expect(a!.addedAt).not.toBe(b!.addedAt);
+    await del('casal', '10', { as: B });
+    expect(await ids(await list('?mode=casal', B))).toEqual([]);
+    expect(await ids(await list('?mode=casal', A))).toEqual([10]);
+  });
+
+  test('limite de 200 é por usuário: com A em 200, B ainda grava', async () => {
+    await fill(store, 200);
+    expect((await put('casal', '10')).status).toBe(409);
+    expect((await put('casal', '10', { as: B })).status).toBe(200);
+    expect(await storeOf(B).get('casal', 10)).not.toBeNull();
+  });
+});
+
+describe('sessão', () => {
+  test('com sessão e sem X-House-Code → PUT 200 e grava na lista do usuário', async () => {
     const res = await put('casal', '10');
-    expect(res.status).toBe(503);
-    expect((await res.json()).error).toBe('Favoritos desativados: configure HOUSE_CODE');
+    expect(res.status).toBe(200);
+    expect(await store.get('casal', 10)).toMatchObject({ id: 10 });
   });
 
-  test('casal/10 com código → 200 e grava o registro', async () => {
+  test('sem sessão → 401 session e nada é gravado', async () => {
+    const res = await put('casal', '10', { as: null });
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('session');
+    expect(await store.list('casal')).toEqual([]);
+    expect(await storeOf(B).list('casal')).toEqual([]);
+  });
+
+  test('sem sessão → DELETE 401 e não remove', async () => {
+    await put('casal', '10');
+    const res = await del('casal', '10', { as: null });
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('session');
+    expect(await store.get('casal', 10)).not.toBeNull();
+  });
+
+  test('sem sessão → GET 401', async () => {
+    const res = await favorites(new Request('http://localhost/api/favorites?mode=casal'), { params: {} } as never);
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('session');
+  });
+});
+
+describe('PUT /api/favorites/:mode/:id', () => {
+  test('casal/10 → 200 e grava o registro', async () => {
     const res = await put('casal', '10');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
@@ -96,10 +159,7 @@ describe('PUT /api/favorites/:mode/:id', () => {
   });
 
   test('limite de 200 por perfil; ID já existente passa', async () => {
-    for (let i = 1000; i < 1200; i++) {
-      const rec: FavoriteRecord = { id: i, title: `F${i}`, year: null, posterPath: null, backdropPath: null, rating: null, addedAt: new Date().toISOString() };
-      await store.put('casal', rec);
-    }
+    await fill(store, 200);
     const res = await put('casal', '10');
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe('Limite de 200 favoritos');
@@ -127,12 +187,6 @@ describe('DELETE /api/favorites/:mode/:id', () => {
   test('ID ausente → 200', async () => {
     expect((await del('casal', '10')).status).toBe(200);
   });
-
-  test('sem código → 401 e não remove', async () => {
-    await put('casal', '10');
-    expect((await del('casal', '10', { code: null })).status).toBe(401);
-    expect(await store.get('casal', 10)).not.toBeNull();
-  });
 });
 
 describe('outros métodos', () => {
@@ -142,12 +196,14 @@ describe('outros métodos', () => {
   });
 });
 
-describe('falhas do store (Blobs)', () => {
-  const broken = (over: Partial<FavoritesStore>): FavoritesStore => ({ ...memoryStore(), ...over });
+describe('falhas do store (Supabase)', () => {
+  const broken = (over: Partial<FavoritesStore>): ReturnType<typeof memoryStore> => ({
+    forUser: (id) => ({ ...memoryStore().forUser(id), ...over }),
+  });
   beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined); });
 
   test('GET: list rejeitando → 502 "Falha ao acessar os favoritos"', async () => {
-    setFavoritesStoreForTests(broken({ list: async () => { throw new Error('blobs fora'); } }));
+    setFavoritesStoreForTests(broken({ list: async () => { throw new Error('supabase fora'); } }));
     const res = await favorites(
       new Request('http://localhost/api/favorites?mode=casal', { headers: await signIn() }),
       { params: {} } as never,
@@ -157,14 +213,28 @@ describe('falhas do store (Blobs)', () => {
   });
 
   test('PUT: store.get rejeitando → 502 de favoritos, não do TMDB', async () => {
-    setFavoritesStoreForTests(broken({ get: async () => { throw new Error('blobs fora'); } }));
+    setFavoritesStoreForTests(broken({ get: async () => { throw new Error('supabase fora'); } }));
+    const res = await put('casal', '10');
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Falha ao acessar os favoritos' });
+  });
+
+  test('PUT: store.put rejeitando → 502 "Falha ao acessar os favoritos"', async () => {
+    setFavoritesStoreForTests(broken({ put: async () => { throw new Error('supabase fora'); } }));
+    const res = await put('casal', '10');
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'Falha ao acessar os favoritos' });
+  });
+
+  test('PUT: store.count rejeitando → 502 de favoritos', async () => {
+    setFavoritesStoreForTests(broken({ count: async () => { throw new Error('supabase fora'); } }));
     const res = await put('casal', '10');
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'Falha ao acessar os favoritos' });
   });
 
   test('DELETE: remove rejeitando → 502 de favoritos', async () => {
-    setFavoritesStoreForTests(broken({ remove: async () => { throw new Error('blobs fora'); } }));
+    setFavoritesStoreForTests(broken({ remove: async () => { throw new Error('supabase fora'); } }));
     const res = await del('casal', '10');
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'Falha ao acessar os favoritos' });
@@ -174,39 +244,23 @@ describe('falhas do store (Blobs)', () => {
 describe('GET /api/favorites', () => {
   const rec = (id: number, addedAt: string, rating: FavoriteRecord['rating'] = { value: 'L', source: 'BR' }): FavoriteRecord =>
     ({ id, title: `Filme ${id}`, year: 2000, posterPath: '/s.jpg', backdropPath: null, rating, addedAt });
-  const list = async (query = '?mode=casal', opts: { code?: string | null } = {}) => {
-    const code = opts.code === undefined ? CODE : opts.code;
-    return favorites(
-      new Request(`http://localhost/api/favorites${query}`, { headers: { ...(await signIn()), ...(code === null ? {} : { 'X-House-Code': code }) } }),
-      { params: {} } as never,
-    );
-  };
   const providersBody = { 'watch/providers': { results: { BR: { flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: null }] } } } };
 
   afterEach(() => { delete process.env.FAVORITES_BUDGET_MS; });
 
-  test('casal: ordena por addedAt decrescente, providers atuais e writable true', async () => {
+  test('casal: ordena por addedAt decrescente, providers atuais e sem writable', async () => {
     MOVIES['10'] = { ...MOVIES['10'], ...providersBody };
     await store.put('casal', rec(10, '2026-01-01T00:00:00.000Z'));
     await store.put('casal', rec(20, '2026-02-01T00:00:00.000Z', { value: '16', source: 'BR' }));
     const res = await list();
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.writable).toBe(true);
+    expect(body).not.toHaveProperty('writable');
+    expect(Object.keys(body)).toEqual(['results']);
     expect(body.results.map((r: { id: number }) => r.id)).toEqual([20, 10]);
     expect(body.results[1].providers.flatrate[0].id).toBe(8);
     expect(body.results[1].stale).toBeUndefined();
     delete (MOVIES['10'] as Record<string, unknown>)['watch/providers'];
-  });
-
-  test('sem HOUSE_CODE → 200 e writable false; não exige código', async () => {
-    delete process.env.HOUSE_CODE;
-    await store.put('casal', rec(10, '2026-01-01T00:00:00.000Z'));
-    const res = await list('?mode=casal', { code: null });
-    expect(res.status).toBe(200);
-    expect((await res.json()).writable).toBe(false);
-    process.env.HOUSE_CODE = CODE;
-    expect((await (await list('?mode=casal', { code: null })).json()).writable).toBe(true);
   });
 
   test('TMDB 500 → cartão stale do registro guardado', async () => {
@@ -250,7 +304,7 @@ describe('GET /api/favorites', () => {
   });
 
   test('falha do store → 502', async () => {
-    vi.spyOn(store, 'list').mockRejectedValue(new Error('blobs'));
+    setFavoritesStoreForTests({ forUser: (id) => ({ ...memoryStore().forUser(id), list: () => Promise.reject(new Error('supabase')) }) });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await list();
     expect(res.status).toBe(502);
