@@ -198,7 +198,7 @@ describe('API fechada sem sessão', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  test('favoritos limitam tentativas do código da casa por IP', () => {
+  test('favoritos limitam as requisições por IP (60 por minuto)', () => {
     expect(favoritesConfig.rateLimit).toEqual({ windowLimit: 60, windowSize: 60, aggregateBy: ['ip', 'domain'] });
   });
 });

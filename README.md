@@ -25,13 +25,23 @@ O login é por e-mail e senha, via Supabase Auth. Configure no `.env` (e nas var
 | `SUPABASE_URL` | URL do projeto no Supabase |
 | `SUPABASE_PUBLISHABLE_KEY` | Chave publicável (publishable) do projeto. Não é segredo, mas fica só no servidor. Nunca use a chave `service_role`/secret |
 
+### Preparar o projeto no Supabase (uma vez)
+
+1. Em **SQL Editor**, rode o conteúdo de [`supabase/migrations/20261128_favoritos.sql`](supabase/migrations/20261128_favoritos.sql) (cria a tabela `favoritos` com RLS).
+2. Em **Authentication → Sign In / Providers** (e **Policies** de senha): desligue **Allow new users to sign up** (cadastro público desligado), deixe a senha mínima em **8** caracteres exigindo **letras e dígitos**, e ligue **Secure password change**.
+3. Crie cada pessoa em **Authentication → Users → Add user**, com e-mail e senha, marcando **Auto Confirm User**.
+
 - **Criar usuários:** o cadastro público está desligado. No painel do Supabase, abra **Authentication → Users → Add user**, informe e-mail e senha (8 a 72 caracteres) e marque **Auto Confirm User**.
 - **Esqueci a senha:** ainda não há fluxo por e-mail no app. No painel, abra **Users →** o usuário **→ Send password recovery**, ou defina uma senha nova.
-- **Trocar a senha:** botão **Trocar senha** na tela "Quem vai assistir hoje?". Pede a senha atual e encerra a sessão dos outros aparelhos.
+- **Trocar a senha:** botão **Trocar senha** na tela "Quem vai assistir hoje?". Pede a senha atual e encerra a sessão dos outros aparelhos: eles voltam ao login na próxima ação (a sessão é conferida no Supabase a cada chamada).
 - A sessão dura 7 dias e é renovada automaticamente, em cookies `HttpOnly`, `Secure` e `SameSite=Strict` (`__Host-sessao` e `__Host-renova`). O botão **Sair** fica na tela "Quem vai assistir hoje?".
+- **Limite de tentativas** (por IP): login e troca de senha, 5 tentativas a cada 3 minutos; favoritos, 60 por minuto.
+- Se o Supabase estiver fora do ar ou demorar mais de 5 segundos, a API responde 502 com uma mensagem própria.
 - Toda a API (`/api/*`) exige sessão. A interface (HTML, CSS e JavaScript) é pública, mas não tem senhas nem dados.
 
 ## 2. Rodar no computador
+
+Precisa do **Node 22** ou mais novo (o Netlify usa o 22, fixado no `netlify.toml`).
 
 ```bash
 npm install

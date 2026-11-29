@@ -16,7 +16,7 @@ const fav = (id: number, title = `Filme ${id}`): FavoriteCard => ({
 const movie = (id: number): MovieCard => { const { addedAt: _a, ...m } = fav(id); return m; };
 
 let lists: Record<string, () => Promise<Response> | Response>;
-let writes: { method: string; url: URL; hasCode: boolean }[];
+let writes: { method: string; url: URL; hasHeaders: boolean }[];
 let writeStatus: number;
 let getUrls: URL[];
 
@@ -27,7 +27,7 @@ beforeEach(() => {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
     if (init?.method === 'PUT' || init?.method === 'DELETE') {
-      writes.push({ method: init.method, url, hasCode: init.headers !== undefined });
+      writes.push({ method: init.method, url, hasHeaders: init.headers !== undefined });
       if (writeStatus === 200) return Response.json({ ok: true });
       return Response.json({ error: 'Limite de 200 favoritos' }, { status: writeStatus });
     }
@@ -82,7 +82,7 @@ test('toggle sem nada no localStorage chama PUT na hora, sem diálogo', async ()
   expect(result.current.items[0].id).toBe(5);
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0].method).toBe('PUT');
-  expect(writes[0].hasCode).toBe(false);
+  expect(writes[0].hasHeaders).toBe(false);
 });
 
 test('adicionar é otimista e desfaz com notice se falhar (500)', async () => {

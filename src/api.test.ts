@@ -15,7 +15,7 @@ afterEach(() => vi.unstubAllGlobals());
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 describe('favoritos', () => {
-  it('addFavorite faz PUT sem cabeçalho de código e sem code na query', async () => {
+  it('addFavorite faz PUT sem cabeçalhos extras e sem code na query', async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true }));
     await addFavorite(casal, 10);
     const [url, init] = fetchMock.mock.calls[0];
@@ -27,7 +27,7 @@ describe('favoritos', () => {
     expect(init.headers).toBeUndefined();
   });
 
-  it('removeFavorite faz DELETE sem cabeçalho de código', async () => {
+  it('removeFavorite faz DELETE sem cabeçalhos extras', async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true }));
     await removeFavorite(casal, 10);
     const [url, init] = fetchMock.mock.calls[0];
@@ -37,11 +37,11 @@ describe('favoritos', () => {
   });
 
   it('401 vira ApiError com status 401', async () => {
-    fetchMock.mockResolvedValue(json(401, { error: 'Código inválido' }));
+    fetchMock.mockResolvedValue(json(401, { error: 'Entre com a senha para continuar', code: 'session' }));
     const err = await addFavorite(casal, 1).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(401);
-    expect(err.message).toBe('Código inválido');
+    expect(err.message).toBe('Entre com a senha para continuar');
   });
 
   it('sem conexão: status null', async () => {

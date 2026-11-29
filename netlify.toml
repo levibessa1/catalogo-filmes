@@ -2,6 +2,10 @@
   command = "npm run build"
   publish = "dist"
 
+# supabase-js 2.119 exige Node 22 ou mais novo.
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   directory = "netlify/functions"
 
