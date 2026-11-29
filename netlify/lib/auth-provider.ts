@@ -1,11 +1,15 @@
-import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient, isAuthRetryableFetchError, isAuthSessionMissingError, isAuthWeakPasswordError, type SupabaseClient,
+} from '@supabase/supabase-js';
 
 export interface Tokens { accessToken: string; refreshToken: string }
 export interface AuthUser { id: string; email: string }
 export interface Session { user: AuthUser; accessToken: string }
 export type ChangeResult =
   | { status: 'ok'; tokens: Tokens }
-  | { status: 'wrong-current' | 'weak' | 'same' };
+  | { status: 'weak'; pwned?: boolean }
+  | { status: 'wrong-current' }
+  | { status: 'same' };
 
 export interface AuthProvider {
   /** null = credenciais inválidas; lança em falha de rede/5xx. */
@@ -24,25 +28,77 @@ export function authConfigured(): boolean {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY);
 }
 
-/** Client sem sessão persistida; com token, envia Authorization: Bearer. Só a chave publicável, nunca a secreta. */
-export function supabaseFor(accessToken?: string): SupabaseClient {
+const DEFAULT_TIMEOUT_MS = 5000;
+let timeoutMs = DEFAULT_TIMEOUT_MS;
+
+/** Só para testes: encurta o timeout das chamadas ao Supabase (null volta ao padrão). */
+export function setSupabaseTimeoutForTests(ms: number | null): void {
+  timeoutMs = ms ?? DEFAULT_TIMEOUT_MS;
+}
+
+/**
+ * Supabase lento não pode segurar a função: cada chamada tem prazo e, estourado, vira exceção (502 nas funções).
+ * O aborto sai como AbortError, que o PostgREST não repete; `deadline` corta de vez as chamadas de um client.
+ */
+function timedFetch(deadline?: AbortSignal): typeof fetch {
+  return async (input, init) => {
+    const signals = [AbortSignal.timeout(timeoutMs), ...(init?.signal ? [init.signal] : []), ...(deadline ? [deadline] : [])];
+    const signal = AbortSignal.any(signals);
+    const timedOut = () => new DOMException('Supabase não respondeu a tempo', 'AbortError');
+    if (signal.aborted) throw timedOut();
+    try {
+      return await globalThis.fetch(input, { ...init, signal });
+    } catch (e) {
+      throw signal.aborted ? timedOut() : e;
+    }
+  };
+}
+
+/**
+ * Client sem sessão persistida; com token, envia Authorization: Bearer. Só a chave publicável, nunca a secreta.
+ * Sem novas tentativas no banco: melhor um 502 rápido que segurar a função.
+ */
+export function supabaseFor(accessToken?: string, deadline?: AbortSignal): SupabaseClient {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error('SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY não configurados');
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {},
+    db: { retry: false },
+    global: {
+      fetch: timedFetch(deadline),
+      ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
+    },
   });
+}
+
+/** Roda `fn` com prazo total: o refresh do auth-js repete falhas de rede por até 30 s. */
+async function withDeadline<T>(fn: (deadline: AbortSignal) => Promise<T>): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const expired = new Promise<never>((_r, reject) => {
+    ctrl.signal.addEventListener('abort', () => reject(new DOMException('Supabase não respondeu a tempo', 'AbortError')));
+  });
+  try {
+    return await Promise.race([fn(ctrl.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+    ctrl.abort(); // corta as novas tentativas que ainda estiverem pendentes
+  }
 }
 
 type ErrLike = { code?: string; message?: string } | null;
 const codeOf = (e: ErrLike): string | undefined => (e as { code?: string } | null)?.code;
+const statusOf = (e: unknown): number => (e as { status?: number } | null)?.status ?? 0;
 
 /** Erros que significam "token/sessão não vale mais" (e não falha de infraestrutura). */
 const DEAD_TOKEN_CODES = new Set([
   'bad_jwt', 'session_not_found', 'session_expired', 'refresh_token_not_found',
   'refresh_token_already_used', 'user_not_found', 'no_authorization',
 ]);
+/** O auth-js transforma session_not_found em AuthSessionMissingError, sem code. */
+const isDeadToken = (e: ErrLike): boolean =>
+  isAuthSessionMissingError(e) || DEAD_TOKEN_CODES.has(codeOf(e) ?? '');
 
 function supabaseAuth(): AuthProvider {
   return {
@@ -57,22 +113,22 @@ function supabaseAuth(): AuthProvider {
     },
 
     async verify(accessToken) {
-      const { data, error } = await supabaseFor().auth.getClaims(accessToken);
+      // getUser consulta o servidor: enxerga sessões revogadas (ex.: após "Trocar senha" em outro aparelho).
+      const { data, error } = await supabaseFor().auth.getUser(accessToken);
       if (error) {
-        // Só "inválido" vira null; falha de infraestrutura (rede/5xx) lança.
-        if (isAuthRetryableFetchError(error) || ((error as { status?: number }).status ?? 0) >= 500) throw error;
+        // Só "inválido/expirado/revogado" vira null; falha de infraestrutura (rede/timeout/5xx) lança.
+        if (isAuthRetryableFetchError(error) || statusOf(error) >= 500) throw error;
         return null;
       }
-      const claims = data?.claims;
-      if (!claims?.sub || !claims.email) return null;
-      return { id: claims.sub, email: claims.email };
+      const user = data?.user;
+      if (!user?.id || !user.email) return null;
+      return { id: user.id, email: user.email };
     },
 
     async refresh(refreshToken) {
-      const { data, error } = await supabaseFor().auth.refreshSession({ refresh_token: refreshToken });
+      const { data, error } = await withDeadline((d) => supabaseFor(undefined, d).auth.refreshSession({ refresh_token: refreshToken }));
       if (error) {
-        const code = codeOf(error);
-        if (code && DEAD_TOKEN_CODES.has(code)) return null;
+        if (isDeadToken(error)) return null;
         throw error;
       }
       if (!data.session) return null;
@@ -86,24 +142,30 @@ function supabaseAuth(): AuthProvider {
         if (codeOf(login.error) === 'invalid_credentials') return { status: 'wrong-current' };
         throw login.error;
       }
-      const { error } = await client.auth.updateUser({ password: next });
-      if (error) {
-        const code = codeOf(error);
-        if (code === 'weak_password') return { status: 'weak' };
-        if (code === 'same_password') return { status: 'same' };
-        throw error;
+      let done = false;
+      try {
+        const { error } = await client.auth.updateUser({ password: next });
+        if (error) {
+          if (isAuthWeakPasswordError(error)) return { status: 'weak', pwned: error.reasons.includes('pwned') };
+          if (codeOf(error) === 'weak_password') return { status: 'weak', pwned: false };
+          if (codeOf(error) === 'same_password') return { status: 'same' };
+          throw error;
+        }
+        // updateUser não devolve tokens; a sessão do client (após o login acima) segue válida.
+        const { data: s, error: sErr } = await client.auth.getSession();
+        if (sErr || !s.session) throw sErr ?? new Error('Supabase não devolveu sessão');
+        done = true;
+        return { status: 'ok', tokens: { accessToken: s.session.access_token, refreshToken: s.session.refresh_token } };
+      } finally {
+        // Troca não aconteceu: encerra a sessão aberta só para ela, sem deixar sessão órfã.
+        if (!done) await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
       }
-      // updateUser não devolve tokens; a sessão do client (após o login acima) segue válida.
-      const { data: s, error: sErr } = await client.auth.getSession();
-      if (sErr || !s.session) throw sErr ?? new Error('Supabase não devolveu sessão');
-      return { status: 'ok', tokens: { accessToken: s.session.access_token, refreshToken: s.session.refresh_token } };
     },
 
     async signOut(accessToken, scope) {
       const { error } = await supabaseFor().auth.admin.signOut(accessToken, scope);
       if (error) {
-        const code = codeOf(error);
-        if (code && DEAD_TOKEN_CODES.has(code)) return; // já estava encerrada: logout é idempotente
+        if (isDeadToken(error)) return; // já estava encerrada: logout é idempotente
         throw error;
       }
     },

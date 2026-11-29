@@ -87,6 +87,7 @@ describe('POST /api/password', () => {
   test.each([
     ['7 caracteres', { currentPassword: OLD, newPassword: '1234567' }],
     ['73 caracteres', { currentPassword: OLD, newPassword: 'a'.repeat(73) }],
+    ['37 letras acentuadas (74 bytes)', { currentPassword: OLD, newPassword: 'é'.repeat(37) }],
     ['igual à atual', { currentPassword: OLD, newPassword: OLD }],
     ['sem campos', {}],
     ['atual vazia', { currentPassword: '', newPassword: NEW }],
@@ -110,7 +111,22 @@ describe('POST /api/password', () => {
     wrap({ changePassword: async () => ({ status: 'weak' }) });
     const res = await call({ currentPassword: OLD, newPassword: NEW }, a);
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Senha fraca: use letras e números' });
     expect(await sessionStatus(b)).toBe(200);
+  });
+
+  test('400: senha que apareceu em vazamentos tem mensagem própria', async () => {
+    const { a } = await twoSessions();
+    wrap({ changePassword: async () => ({ status: 'weak', pwned: true }) });
+    const res = await call({ currentPassword: OLD, newPassword: NEW }, a);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Essa senha apareceu em vazamentos de dados; escolha outra.' });
+  });
+
+  test('aceita 36 letras acentuadas (72 bytes): o limite é em bytes', async () => {
+    const { a } = await twoSessions();
+    const res = await call({ currentPassword: OLD, newPassword: 'é'.repeat(36) }, a);
+    expect(res.status).toBe(200);
   });
 
   test('400: same vindo do provedor', async () => {
