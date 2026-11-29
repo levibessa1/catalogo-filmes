@@ -56,7 +56,7 @@ Para testar no celular, use a mesma rede Wi-Fi e acesse `http://<ip-do-computado
 1. Crie uma conta em https://app.netlify.com.
 2. Rode `npx netlify-cli login` e depois `npx netlify-cli init` (ou importe o repositório pelo site).
 3. Em **Site configuration → Environment variables**, crie `TMDB_TOKEN`, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, marcando **Contains secret values**.
-4. Rode `npx netlify-cli deploy --prod`.
+4. Rode `npx netlify-cli deploy --prod`. O push na `main` **não** publica: siga o [checklist de deploy](docs/checklist-deploy.md).
 
 No celular, abra a URL publicada e use **Compartilhar → Adicionar à Tela de Início** (iPhone) ou **⋮ → Instalar app** (Android).
 
