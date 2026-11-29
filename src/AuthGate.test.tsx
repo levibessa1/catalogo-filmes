@@ -35,7 +35,7 @@ beforeEach(() => {
       if (loginStatus) return new Response('x', { status: loginStatus });
       const b = JSON.parse(init!.body as string);
       if (b.password !== PASSWORD || b.email !== EMAIL) {
-        return Response.json({ error: 'E-mail ou senha incorretos' }, { status: 401 });
+        return Response.json({ error: 'E-mail ou senha incorretos', code: 'credentials' }, { status: 401 });
       }
       logged = true;
       return Response.json({ ok: true });
@@ -55,7 +55,7 @@ const emailField = () => screen.findByLabelText('E-mail');
 const submit = async (password: string, email = EMAIL) => {
   fireEvent.change(await emailField(), { target: { value: email } });
   fireEvent.change(await field(), { target: { value: password } });
-  fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar na sala' }));
 };
 const profiles = () => screen.findByRole('heading', { name: 'Quem vai assistir hoje?' });
 
@@ -141,7 +141,7 @@ test.each([
 test('recusa avisa, limpa só a senha, foca nela e continua no login', async () => {
   mount();
   await submit('errada');
-  expect(await screen.findByRole('alert')).toHaveTextContent('E-mail ou senha incorretos.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ingresso não reconhecido. Confira e tente de novo.');
   expect(await field()).toHaveValue('');
   expect(await emailField()).toHaveValue(EMAIL);
   expect(await field()).toHaveFocus();
@@ -149,7 +149,8 @@ test('recusa avisa, limpa só a senha, foca nela e continua no login', async () 
 });
 
 test.each([
-  [429, 'Muitas tentativas. Aguarde alguns minutos.'],
+  [429, 'Bilheteria fechada por alguns minutos.'],
+  [401, 'Não deu para entrar. Tente de novo.'],
   [502, 'Não deu para entrar agora. Tente de novo em instantes.'],
   [503, 'O login ainda não foi configurado no servidor.'],
   [500, 'Não deu para entrar. Tente de novo.'],
@@ -173,10 +174,10 @@ test('foco inicial no e-mail', async () => {
   expect(await emailField()).toHaveFocus();
 });
 
-test('botão Entrar só com e-mail e senha preenchidos', async () => {
+test('botão Entrar na sala só com e-mail e senha preenchidos', async () => {
   mount();
   await emailField();
-  const btn = screen.getByRole('button', { name: 'Entrar' });
+  const btn = screen.getByRole('button', { name: 'Entrar na sala' });
   expect(btn).toBeDisabled();
   fireEvent.change(await emailField(), { target: { value: EMAIL } });
   expect(btn).toBeDisabled();
@@ -220,4 +221,83 @@ test('sessão que expira durante o uso volta ao login', async () => {
 test('sem o AuthGate a tela de perfis não mostra Sair', () => {
   render(<ProfileGate onChoose={() => undefined} />);
   expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+});
+
+test('ingresso: título, dados e enfeites escondidos do leitor de tela', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(2026, 10, 29, 21, 14));
+  const { container } = mount();
+  await field();
+  expect(screen.getByRole('heading', { level: 1, name: 'Catálogo de Filmes' })).toBeInTheDocument();
+  expect(screen.getByText('Ative seu ingresso')).toBeInTheDocument();
+  expect(screen.getByText('Dom 29/11')).toBeInTheDocument();
+  expect(screen.getByText('21:14')).toBeInTheDocument();
+  expect(screen.getByText('Valor: 1 pipoca')).toBeInTheDocument();
+  expect(screen.getByText('Fila: nenhuma')).toBeInTheDocument();
+  expect(container.querySelector('.ingresso-serie')).toHaveAttribute('aria-hidden', 'true');
+  expect(container.querySelector('.ingresso-serie')!.textContent).toMatch(/^Nº \d{6}$/);
+  vi.useRealTimers();
+});
+
+test('a hora do ingresso avança na virada do minuto', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(2026, 10, 29, 21, 14, 50));
+  mount();
+  await field();
+  expect(screen.getByText('21:14')).toBeInTheDocument();
+  await act(async () => { vi.advanceTimersByTime(11_000); });
+  expect(screen.getByText('21:15')).toBeInTheDocument();
+  vi.useRealTimers();
+});
+
+test('enviando, o botão diz "Rasgando o canhoto…"', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+    new URL(String(input), 'http://localhost').pathname === '/api/login' ? new Promise<Response>(() => {}) : real(input, init),
+  ) as typeof fetch;
+  mount();
+  await submit(PASSWORD);
+  expect(screen.getByRole('button', { name: 'Rasgando o canhoto…' })).toBeDisabled();
+});
+
+describe('com animação permitida', () => {
+  beforeEach(() => { window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never; });
+  // @ts-expect-error limpeza do mock: jsdom não tem matchMedia
+  afterEach(() => { delete window.matchMedia; });
+
+  test('depois do sucesso o botão continua desabilitado e não há segundo POST', async () => {
+    const { container } = mount();
+    await submit(PASSWORD);
+    await waitFor(() => expect(container.querySelector('.ingresso')).toHaveAttribute('data-state', 'rasgando'));
+    fireEvent.submit(container.querySelector('form')!);
+    expect(sent.filter((s) => s.path === '/api/login')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Rasgando o canhoto…' })).toBeDisabled();
+    expect(screen.queryByText('Quem vai assistir hoje?')).not.toBeInTheDocument();
+    fireEvent.animationEnd(container.querySelector('.ingresso-corpo')!);
+    await profiles();
+  });
+
+  test('rasgo sem animationend: perfis aparecem em até 900ms', async () => {
+    mount();
+    await submit(PASSWORD);
+    await profiles();
+  });
+
+  test('senha errada não rasga', async () => {
+    const { container } = mount();
+    await submit('errada');
+    await screen.findByRole('alert');
+    expect(container.querySelector('.ingresso')).not.toHaveAttribute('data-state', 'rasgando');
+  });
+});
+
+test('aviso de sessão aparece dentro do ingresso', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+    new URL(String(input), 'http://localhost').pathname === '/api/session' && !init?.method ? new Response('x', { status: 502 }) : real(input, init),
+  ) as typeof fetch;
+  const { container } = mount();
+  await field();
+  expect(container.querySelector('form.ingresso-corpo [role="status"]'))
+    .toHaveTextContent('Não deu para conferir a sessão. Tente entrar de novo.');
 });
