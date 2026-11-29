@@ -58,6 +58,8 @@ h1, h2, .row-title, .hero-title { font-family: 'Marcellus', Georgia, serif; font
 .profile { background: none; border: 0; display: grid; gap: 14px; justify-items: center; color: var(--marfim-suave); transition: color var(--ease); }
 .avatar { width: clamp(96px, 22vw, 150px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
   font-size: clamp(2.6rem, 8vw, 4.2rem); box-shadow: 0 0 0 2px var(--latao), var(--shadow); transition: transform var(--ease), box-shadow var(--ease); }
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .profile:hover .avatar, .profile:focus-visible .avatar { transform: scale(1.05); box-shadow: 0 0 0 2px var(--latao), 0 14px 36px rgba(200, 161, 90, .22); }
 .profile:hover, .profile:focus-visible { color: var(--marfim); }
 .profile:focus-visible { outline: none; }
