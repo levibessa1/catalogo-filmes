@@ -39,6 +39,11 @@ export const login = (email: string, password: string) => get<unknown>('/api/log
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ email, password }),
 });
+export const changePassword = (currentPassword: string, newPassword: string) => get<unknown>('/api/password', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ currentPassword, newPassword }),
+});
 
 /** Só mode, house e ageLimit: o resto dos filtros não interessa aos favoritos. */
 function favoritesQuery(f: Filters): URLSearchParams {
