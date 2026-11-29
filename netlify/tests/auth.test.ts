@@ -82,7 +82,9 @@ describe('POST /api/login', () => {
     ['senha vazia', EMAIL, ''],
     ['senha que não é texto', EMAIL, 123],
   ])('%s → 400', async (_name, email, password) => {
-    expect((await credentials(email, password)).status).toBe(400);
+    const res = await credentials(email, password);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Informe e-mail e senha' });
   });
 
   test.each(['', 'não é json', 'null', '{}'])('corpo inválido %# → 400', async (body) => {

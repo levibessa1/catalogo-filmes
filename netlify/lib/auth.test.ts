@@ -95,6 +95,12 @@ describe('protect', () => {
     const cookie = cookieOf({ accessToken: 'vencido', refreshToken: t.refreshToken });
     const [r1, r2] = await Promise.all([call(cookie), call(cookie)]);
     expect([r1.status, r2.status]).toEqual([200, 200]);
+    for (const res of [r1, r2]) {
+      const cookies = setCookies(res);
+      expect(cookies).toHaveLength(2);
+      expect(cookies[0]).toMatch(/^__Host-sessao=at-/);
+      expect(cookies[1]).toMatch(/^__Host-renova=rt-/);
+    }
   });
 
   test('access e refresh inválidos → 401 session e apaga os dois cookies', async () => {

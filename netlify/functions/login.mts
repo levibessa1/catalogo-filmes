@@ -16,9 +16,9 @@ export default async (req: Request): Promise<Response> => {
   const body = (await req.json().catch(() => null)) as { email?: unknown; password?: unknown } | null;
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = body?.password;
-  if (!email.includes('@') || email.length > MAX_EMAIL_LENGTH) return reply({ error: 'Informe um e-mail válido' }, 400);
+  if (!email.includes('@') || email.length > MAX_EMAIL_LENGTH) return reply({ error: 'Informe e-mail e senha' }, 400);
   if (typeof password !== 'string' || !password || password.length > MAX_PASSWORD_LENGTH) {
-    return reply({ error: 'Informe a senha' }, 400);
+    return reply({ error: 'Informe e-mail e senha' }, 400);
   }
 
   let tokens;

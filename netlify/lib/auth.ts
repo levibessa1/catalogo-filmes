@@ -63,9 +63,9 @@ export async function resolveSession(req: Request): Promise<{ session: Session; 
   return { session: { user, accessToken: fresh.accessToken }, setCookies: sessionCookies(fresh) };
 }
 
-type Outcome = { deny: Response } | { session: Session; setCookies: string[] };
+export type Outcome = { deny: Response } | { session: Session; setCookies: string[] };
 
-async function authenticate(req: Request): Promise<Outcome> {
+export async function authenticate(req: Request): Promise<Outcome> {
   if (!authConfigured()) return { deny: notConfigured() };
   try {
     const found = await resolveSession(req);
@@ -77,12 +77,6 @@ async function authenticate(req: Request): Promise<Outcome> {
   const { accessToken, refreshToken } = readTokens(req);
   const deny = reply({ error: 'Entre com e-mail e senha para continuar', code: 'session' }, 401);
   return { deny: accessToken || refreshToken ? withCookies(deny, sessionCookies(null)) : deny };
-}
-
-/** Devolve a resposta de recusa, ou null se a sessão vale. */
-export async function denyWithoutSession(req: Request): Promise<Response | null> {
-  const out = await authenticate(req);
-  return 'deny' in out ? out.deny : null;
 }
 
 type Handler = (req: Request, context: Context, session: Session) => Promise<Response>;
