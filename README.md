@@ -16,22 +16,20 @@ Dados: [TMDB](https://www.themoviedb.org) · Disponibilidade: [JustWatch](https:
 
 O token fica só no servidor (Netlify Functions) e nunca vai para o navegador.
 
-## Senhas
+## Login e usuários (Supabase)
 
-São duas, conferidas só no servidor e nunca gravadas no código:
+O login é por e-mail e senha, via Supabase Auth. Configure no `.env` (e nas variáveis do Netlify):
 
 | Variável | Para que serve |
 | --- | --- |
-| `SITE_PASSWORD` | Senha de acesso, pedida na tela de login |
-| `HOUSE_CODE` | Código da casa, pedido para guardar ou apagar favoritos (pelo menos 6 caracteres, diferente da senha de acesso) |
-| `SESSION_SECRET` | Chave que assina a sessão (32 caracteres ou mais). Gere com `openssl rand -hex 32` |
+| `SUPABASE_URL` | URL do projeto no Supabase |
+| `SUPABASE_PUBLISHABLE_KEY` | Chave publicável (publishable) do projeto. Não é segredo, mas fica só no servidor. Nunca use a chave `service_role`/secret |
 
-Coloque as três no `.env`. Sem `SITE_PASSWORD` e `SESSION_SECRET`, o app fica fechado.
-
-- A sessão dura 7 dias, num cookie `HttpOnly`, `Secure` e `SameSite=Strict`. O botão **Sair** fica na tela "Quem vai assistir hoje?".
+- **Criar usuários:** o cadastro público está desligado. No painel do Supabase, abra **Authentication → Users → Add user**, informe e-mail e senha (8 a 72 caracteres) e marque **Auto Confirm User**.
+- **Esqueci a senha:** ainda não há fluxo por e-mail no app. No painel, abra **Users →** o usuário **→ Send password recovery**, ou defina uma senha nova.
+- **Trocar a senha:** botão **Trocar senha** na tela "Quem vai assistir hoje?". Pede a senha atual e encerra a sessão dos outros aparelhos.
+- A sessão dura 7 dias e é renovada automaticamente, em cookies `HttpOnly`, `Secure` e `SameSite=Strict` (`__Host-sessao` e `__Host-renova`). O botão **Sair** fica na tela "Quem vai assistir hoje?".
 - Toda a API (`/api/*`) exige sessão. A interface (HTML, CSS e JavaScript) é pública, mas não tem senhas nem dados.
-- O login aceita 5 tentativas a cada 3 minutos por IP; os favoritos, 60 chamadas por minuto.
-- Trocar `SITE_PASSWORD` ou `SESSION_SECRET` (e publicar de novo) encerra todas as sessões. **Sair** só apaga o cookie daquele aparelho.
 
 ## 2. Rodar no computador
 
@@ -47,7 +45,7 @@ Para testar no celular, use a mesma rede Wi-Fi e acesse `http://<ip-do-computado
 
 1. Crie uma conta em https://app.netlify.com.
 2. Rode `npx netlify-cli login` e depois `npx netlify-cli init` (ou importe o repositório pelo site).
-3. Em **Site configuration → Environment variables**, crie `TMDB_TOKEN`, `SITE_PASSWORD`, `SESSION_SECRET` e `HOUSE_CODE`, marcando **Contains secret values**.
+3. Em **Site configuration → Environment variables**, crie `TMDB_TOKEN`, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, marcando **Contains secret values**.
 4. Rode `npx netlify-cli deploy --prod`.
 
 No celular, abra a URL publicada e use **Compartilhar → Adicionar à Tela de Início** (iPhone) ou **⋮ → Instalar app** (Android).
@@ -61,13 +59,13 @@ curl -s -H "Authorization: Bearer $TMDB_TOKEN" \
   "https://api.themoviedb.org/3/watch/providers/movie?watch_region=BR" | grep -oE '"provider_id":[0-9]+,"provider_name":"[^"]+"'
 ```
 
-## Favoritos da casa
+## Favoritos
 
-Os favoritos são compartilhados entre os aparelhos e guardados no Netlify Blobs, separados por perfil (Família e Casal). Para poder gravar, crie `HOUSE_CODE` no `.env` e nas variáveis do Netlify, com pelo menos 6 caracteres e nada óbvio. Sem ele, os favoritos ficam só para leitura. O código é enviado no cabeçalho `X-House-Code` (nunca na URL). Os deploy previews usam o mesmo store de favoritos da produção: o que for guardado ou apagado num preview vale também no site de verdade.
+Cada usuário tem os próprios favoritos, separados por perfil (Família e Casal), na tabela `public.favoritos` do Supabase (migração em [`supabase/migrations/20261128_favoritos.sql`](supabase/migrations/20261128_favoritos.sql)). A tabela é protegida por RLS: o servidor acessa com o token do próprio usuário, então ninguém lê ou altera favoritos de outro. Ao apagar um usuário, os favoritos dele somem junto. Os deploy previews e a produção usam o mesmo banco: o que for guardado ou apagado num preview vale também no site de verdade.
 
 ## Estrutura
 
 - `shared/`: regras puras (filtros, classificação indicativa BR→EUA, configuração)
-- `netlify/functions/`: `/api/login`, `/api/session` (GET confere, DELETE sai), `/api/discover`, `/api/movie/:id`, `/api/meta`, `/api/search`, `/api/favorites` (GET lista; PUT/DELETE em `/api/favorites/:mode/:id`)
-- `netlify/lib/`: `auth` (sessão e senha de acesso), cliente do TMDB (com cache) e conversão dos filmes; `favorites-store` (Netlify Blobs, um blob por favorito), `house-code` (confere o `HOUSE_CODE`) e `concurrency` (limita o paralelismo das chamadas ao TMDB)
+- `netlify/functions/`: `/api/login`, `/api/session` (GET confere, DELETE sai), `/api/password` (troca a senha), `/api/discover`, `/api/movie/:id`, `/api/meta`, `/api/search`, `/api/favorites` (GET lista; PUT/DELETE em `/api/favorites/:mode/:id`)
+- `netlify/lib/`: `auth-provider` (fala com o Supabase Auth), `auth` (sessão por cookies e renovação), cliente do TMDB (com cache) e conversão dos filmes; `favorites-store` (favoritos no Supabase, com o token do usuário) e `concurrency` (limita o paralelismo das chamadas ao TMDB)
 - `src/`: interface em React
